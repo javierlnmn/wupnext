@@ -23,7 +23,8 @@
     <nav id="group-nav" class="flex lg:flex-col gap-1.5 px-3 pb-2 lg:flex-1 overflow-x-auto lg:overflow-y-auto">
       {% include 'tasks/partials/nav/sidebar.html' %}
     </nav>
-    <div class="px-3 pb-4 lg:pt-3 lg:border-t border-slate-200 dark:border-slate-800">
+    <div class="flex lg:flex-col gap-1.5 px-3 pb-4 lg:pt-3 lg:border-t border-slate-200 dark:border-slate-800">
+      {% include 'tasks/partials/nav/series.html' %}
       {% include 'tasks/partials/nav/archive.html' %}
     </div>
   </aside>
@@ -49,6 +50,8 @@
   {% include 'tasks/partials/tasks/form.html' %}
   {% include 'tasks/partials/groups/form.html' %}
   {% include 'tasks/partials/groups/manage.html' %}
+  {% include 'tasks/partials/series/form.html' %}
+  {% include 'tasks/partials/series/manage.html' %}
   {% include 'tasks/partials/shared/delete_modal.html' %}
   {% include 'tasks/partials/archive/modal.html' %}
   {% include 'accounts/preferences_modal.html' %}

@@ -1,10 +1,18 @@
+from datetime import timedelta
+
 from django.test import TestCase
+from django.utils import timezone
 
 from accounts.tests.factories import UserFactory
-from tasks.forms import GroupForm, TaskForm
-from tasks.models import DEFAULT_GROUP_COLOR, GROUP_COLORS, MAX_TASK_WEIGHT
+from tasks.forms import GroupForm, TaskForm, TaskSeriesForm
+from tasks.models import (
+    DEFAULT_GROUP_COLOR,
+    GROUP_COLORS,
+    MAX_TASK_WEIGHT,
+    Frequency,
+)
 
-from .factories import GroupFactory, TaskFactory
+from .factories import GroupFactory, TaskFactory, TaskSeriesFactory
 
 
 class TaskFormTests(TestCase):
@@ -117,3 +125,71 @@ class GroupFormTests(TestCase):
         form = GroupForm(data={'name': 'Work'})
         self.assertTrue(form.is_valid())
         self.assertEqual(form.cleaned_data['color'], DEFAULT_GROUP_COLOR)
+
+
+class TaskSeriesFormTests(TestCase):
+    def setUp(self):
+        self.user = UserFactory()
+        self.today = timezone.localdate()
+
+    def form(self, **data):
+        data.setdefault('name', 'Water the plants')
+        data.setdefault('frequency', Frequency.WEEKLY)
+        return TaskSeriesForm(data=data, user=self.user)
+
+    def test_weekdays_are_read_from_a_comma_list(self):
+        form = self.form(weekdays='3,0,0,9')
+        self.assertTrue(form.is_valid())
+        self.assertEqual(form.cleaned_data['weekdays'], [0, 3])
+
+    def test_missing_start_date_falls_back_to_today(self):
+        form = self.form()
+        self.assertTrue(form.is_valid())
+        self.assertEqual(form.cleaned_data['starts_on'], self.today)
+
+    def test_end_date_before_the_start_date_is_invalid(self):
+        form = self.form(
+            starts_on=self.today, ends_on=self.today - timedelta(days=1)
+        )
+        self.assertFalse(form.is_valid())
+
+    def test_interval_below_range_is_clamped_to_one(self):
+        form = self.form(interval=0)
+        self.assertTrue(form.is_valid())
+        self.assertEqual(form.cleaned_data['interval'], 1)
+
+    def test_subtasks_are_read_one_per_line(self):
+        form = self.form(subtasks='  Fill the can \n\n Water them \n')
+        self.assertTrue(form.is_valid())
+        self.assertEqual(form.cleaned_data['subtasks'], ['Fill the can', 'Water them'])
+
+    def test_saving_creates_the_series_with_its_subtask_templates(self):
+        form = self.form(weekdays=str(self.today.weekday()), subtasks='Fill the can')
+        self.assertTrue(form.is_valid())
+
+        series = form.save()
+
+        self.assertEqual(series.user, self.user)
+        self.assertEqual(
+            list(series.subtask_templates.values_list('name', flat=True)),
+            ['Fill the can'],
+        )
+
+    def test_saving_creates_the_first_task_when_one_is_due_today(self):
+        form = self.form(weekdays=str(self.today.weekday()))
+        self.assertTrue(form.is_valid())
+
+        series = form.save()
+
+        self.assertEqual(series.occurrences.count(), 1)
+
+    def test_saving_an_edit_keeps_one_series(self):
+        series = TaskSeriesFactory(user=self.user, name='Old name')
+        form = self.form(series_id=series.id, name='New name')
+        self.assertTrue(form.is_valid())
+
+        form.save()
+        series.refresh_from_db()
+
+        self.assertEqual(series.name, 'New name')
+        self.assertEqual(self.user.task_series.count(), 1)

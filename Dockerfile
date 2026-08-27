@@ -47,4 +47,4 @@ RUN mkdir -p /app/db /app/media
 
 EXPOSE 8000
 
-CMD ["sh", "-c", "python manage.py migrate --noinput && python manage.py sync_notification_schedules && { python manage.py createsuperuser --noinput || true; } && exec gunicorn wupnext.wsgi:application --bind 0.0.0.0:8000 --workers ${GUNICORN_WORKERS:-3} --threads ${GUNICORN_THREADS:-2}"]
+CMD ["sh", "-c", "python manage.py migrate --noinput && python manage.py sync_notification_schedules && python manage.py sync_task_schedules && { python manage.py createsuperuser --noinput || true; } && exec gunicorn wupnext.wsgi:application --bind 0.0.0.0:8000 --workers ${GUNICORN_WORKERS:-3} --threads ${GUNICORN_THREADS:-2}"]

@@ -3,9 +3,14 @@ from typing import Literal
 from django.utils import timezone
 from mcp_server import MCPToolset
 
-from tasks.forms import TaskForm
-from tasks.models import DueFilter, Group, Task
-from tasks.serializers import GroupSerializer, ParentTaskSerializer, TaskSerializer
+from tasks.forms import TaskForm, TaskSeriesForm
+from tasks.models import DueFilter, Group, Task, TaskSeries
+from tasks.serializers import (
+    GroupSerializer,
+    ParentTaskSerializer,
+    TaskSeriesSerializer,
+    TaskSerializer,
+)
 
 
 class UserTasksToolset(MCPToolset):
@@ -178,3 +183,134 @@ class UserTasksToolset(MCPToolset):
 
         serializer = TaskSerializer(task)
         return serializer.data
+
+    def get_task_series(self):
+        """Lists the user recurring task rules. A series never shows on the board
+        itself: it creates a plain task on its own schedule, and only one of its
+        tasks is open at a time"""
+        series = (
+            TaskSeries.objects.filter(user=self.request.user)
+            .select_related('group')
+            .prefetch_related('subtask_templates')
+        )
+        serializer = TaskSeriesSerializer(series, many=True)
+        return serializer.data
+
+    def create_task_series(
+        self,
+        name: str,
+        frequency: Literal['daily', 'weekly', 'monthly'],
+        interval: int = 1,
+        weekdays: list[int] | None = None,
+        day_of_month: int = 1,
+        starts_on: str | None = None,
+        ends_on: str | None = None,
+        days_visible_before_due: int = 0,
+        group_id: int | None = None,
+        weight: int = 0,
+        subtasks: list[str] | None = None,
+    ):
+        """Creates a recurring task rule and its first task if one is due today.
+        interval is the gap between repeats, so weekly with interval 2 is every
+        other week. weekdays is 0 for Monday to 6 for Sunday and only counts for
+        weekly. day_of_month only counts for monthly. starts_on and ends_on are
+        YYYY-MM-DD. days_visible_before_due puts the task on the board that many
+        days early. subtasks is copied into every task the series makes"""
+        form = TaskSeriesForm(
+            {
+                'series_id': None,
+                'name': name,
+                'weight': weight,
+                'group_id': group_id,
+                'frequency': frequency,
+                'interval': interval,
+                'weekdays': ','.join(str(day) for day in weekdays or []),
+                'day_of_month': day_of_month,
+                'starts_on': starts_on,
+                'ends_on': ends_on,
+                'days_visible_before_due': days_visible_before_due,
+                'subtasks': '\n'.join(subtasks or []),
+            },
+            user=self.request.user,
+        )
+        if not form.is_valid():
+            raise ValueError(form.errors.as_json())
+
+        serializer = TaskSeriesSerializer(form.save())
+        return serializer.data
+
+    def update_task_series(
+        self,
+        series_id: int,
+        name: str,
+        frequency: Literal['daily', 'weekly', 'monthly'],
+        interval: int = 1,
+        weekdays: list[int] | None = None,
+        day_of_month: int = 1,
+        starts_on: str | None = None,
+        ends_on: str | None = None,
+        days_visible_before_due: int = 0,
+        group_id: int | None = None,
+        weight: int = 0,
+        subtasks: list[str] | None = None,
+    ):
+        """Replaces the details of a recurring task rule. Send every field you want
+        to keep: a field you leave out goes back to its default. The task already on
+        the board keeps the old details, the change lands on the next one"""
+        series = TaskSeries.objects.filter(
+            id=series_id, user=self.request.user
+        ).first()
+        if series is None:
+            raise ValueError(f'No task series {series_id} found.')
+
+        form = TaskSeriesForm(
+            {
+                'series_id': series.id,
+                'name': name,
+                'weight': weight,
+                'group_id': group_id,
+                'frequency': frequency,
+                'interval': interval,
+                'weekdays': ','.join(str(day) for day in weekdays or []),
+                'day_of_month': day_of_month,
+                'starts_on': starts_on,
+                'ends_on': ends_on,
+                'days_visible_before_due': days_visible_before_due,
+                'subtasks': '\n'.join(subtasks or []),
+            },
+            user=self.request.user,
+        )
+        if not form.is_valid():
+            raise ValueError(form.errors.as_json())
+
+        serializer = TaskSeriesSerializer(form.save())
+        return serializer.data
+
+    def set_task_series_active(self, series_id: int, active: bool = True):
+        """Pauses or resumes a recurring task rule. A paused series makes no task.
+        A resumed one starts from its next due date, it never catches up"""
+        series = TaskSeries.objects.filter(
+            id=series_id, user=self.request.user
+        ).first()
+        if series is None:
+            raise ValueError(f'No task series {series_id} found.')
+
+        series.is_active = active
+        series.save(update_fields=['is_active'])
+
+        if active:
+            series.create_due_occurrence_if_none_open()
+
+        serializer = TaskSeriesSerializer(series)
+        return serializer.data
+
+    def delete_task_series(self, series_id: int):
+        """Deletes a recurring task rule. The tasks it already made stay on the
+        board and in the archive as plain tasks"""
+        deleted, _ = TaskSeries.objects.filter(
+            id=series_id, user=self.request.user
+        ).delete()
+        if not deleted:
+            raise ValueError(f'No task series {series_id} found.')
+
+        return {'id': series_id, 'deleted': True}

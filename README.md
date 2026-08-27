@@ -3,6 +3,7 @@
 A dynamic and focused task list:
 
 - Tasks with weights, deadlines and subtasks
+- Recurring tasks that put themselves on the board on their own schedule
 - Groups to organise and filter the board
 - Drag and drop ordering
 - An archive for finished work

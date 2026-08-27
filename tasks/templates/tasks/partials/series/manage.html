@@ -1,0 +1,35 @@
+{% load ui %}
+<div
+  x-data="{ manageSeriesOpen: false }"
+  @open-manage-series.window="manageSeriesOpen = true"
+  @open-series.window="manageSeriesOpen = false"
+  @keydown.escape.window="manageSeriesOpen = false"
+>
+  {% drawer openStateKey="manageSeriesOpen" %}
+    <div class="flex items-center justify-between px-6 py-5 border-b border-slate-200 dark:border-slate-800">
+      <h2 class="text-lg font-bold text-slate-900 dark:text-white">Recurring tasks</h2>
+      <button
+        type="button"
+        @click="manageSeriesOpen = false"
+        class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+        aria-label="Close"
+      >
+        {% include 'common/icons/close.html' with class='w-5 h-5' %}
+      </button>
+    </div>
+
+    <div id="manage-series" class="flex-1 overflow-y-auto px-4 py-4">
+      {% include 'tasks/partials/series/manage_list.html' %}
+    </div>
+
+    <div class="px-4 pb-4">
+      <button
+        type="button"
+        onclick="openNewSeriesForm()"
+        class="w-full h-11 bg-clay-500 hover:bg-clay-600 text-white font-semibold rounded-xl transition-all"
+      >
+        New recurring task
+      </button>
+    </div>
+  {% enddrawer %}
+</div>

@@ -4,9 +4,9 @@ from django.urls import reverse
 from django.views import View
 from django.views.generic import TemplateView
 
-from .forms import GroupForm, TaskForm
+from .forms import GroupForm, TaskForm, TaskSeriesForm
 from .mixins import ArchiveMixin, BoardMixin, ReorderMixin
-from .models import Group, Task
+from .models import Group, Task, TaskSeries
 
 
 class BoardView(BoardMixin, TemplateView):
@@ -69,6 +69,35 @@ class ToggleCompleteTaskView(BoardMixin, View):
             return HttpResponse(status=404)
 
         task.set_complete_with_subtasks(not task.completed_at)
+
+        return self.board_response()
+
+
+class TaskSeriesView(BoardMixin, View):
+    def post(self, request):
+        form = TaskSeriesForm(request.POST, user=request.user)
+        if form.is_valid():
+            form.save()
+
+        return self.board_response()
+
+    def delete(self, request, series_id):
+        TaskSeries.objects.filter(id=series_id, user=request.user).delete()
+
+        return self.board_response()
+
+
+class ToggleTaskSeriesActiveView(BoardMixin, View):
+    def post(self, request, series_id):
+        series = TaskSeries.objects.filter(id=series_id, user=request.user).first()
+        if not series:
+            return HttpResponse(status=404)
+
+        series.is_active = not series.is_active
+        series.save(update_fields=['is_active'])
+
+        if series.is_active:
+            series.create_due_occurrence_if_none_open()
 
         return self.board_response()
 

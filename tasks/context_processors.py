@@ -1,7 +1,18 @@
 from django.db.models import Count
 from django.utils import timezone
 
-from .models import DEFAULT_GROUP_COLOR, GROUP_COLORS, DueFilter, Group, Task
+from .models import (
+    DEFAULT_GROUP_COLOR,
+    GROUP_COLORS,
+    MAX_SERIES_DAYS_VISIBLE_BEFORE_DUE,
+    MAX_SERIES_INTERVAL,
+    WEEKDAY_LABELS,
+    DueFilter,
+    Frequency,
+    Group,
+    Task,
+    TaskSeries,
+)
 
 
 def sidebar(request):
@@ -27,6 +38,13 @@ def sidebar(request):
         'all_tasks_count': sum(counts.values()),
         'today_count': pending.filter(due_date=today).count(),
         'overdue_count': pending.filter(due_date__lt=today).count(),
+        'task_series': TaskSeries.objects.filter(user=user)
+        .select_related('group')
+        .prefetch_related('subtask_templates'),
+        'weekday_labels': list(enumerate(WEEKDAY_LABELS)),
+        'max_series_interval': MAX_SERIES_INTERVAL,
+        'max_series_days_visible_before_due': MAX_SERIES_DAYS_VISIBLE_BEFORE_DUE,
+        'Frequency': Frequency,
         'task_group_palette': GROUP_COLORS,
         'default_task_group_color': DEFAULT_GROUP_COLOR,
         'DueFilter': DueFilter,

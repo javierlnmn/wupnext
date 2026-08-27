@@ -29,6 +29,11 @@
     </div>
     <div class="flex items-center gap-2 shrink-0 pl-8 lg:pl-0">
       {% include 'tasks/partials/tasks/due_badge.html' %}
+      {% if task.series_id %}
+      <span class="shrink-0 text-slate-300 dark:text-slate-600" title="Repeats">
+        {% include 'common/icons/repeat.html' with class='w-3.5 h-3.5' %}
+      </span>
+      {% endif %}
       {% if task.subtask_count %}
       <span class="shrink-0 inline-flex items-center gap-1 text-[11px] font-semibold tabular-nums text-clay-700 dark:text-clay-400 bg-clay-100/70 dark:bg-clay-500/10 rounded-full px-2 py-0.5">
         {{ task.completed_subtask_count }}/{{ task.subtask_count }}

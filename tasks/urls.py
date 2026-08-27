@@ -35,6 +35,17 @@ urlpatterns = [
         views.ArchivePeriodView.as_view(),
         name='archive-period-delete',
     ),
+    path('series/', views.TaskSeriesView.as_view(), name='task-series'),
+    path(
+        'series/<int:series_id>/',
+        views.TaskSeriesView.as_view(),
+        name='task-series-detail',
+    ),
+    path(
+        'series/<int:series_id>/toggle-active/',
+        views.ToggleTaskSeriesActiveView.as_view(),
+        name='task-series-toggle-active',
+    ),
     path('group/', views.GroupView.as_view(), name='group-create'),
     path('group/reorder/', views.GroupReorderView.as_view(), name='group-reorder'),
     path('group/<int:group_id>/', views.GroupView.as_view(), name='group-detail'),

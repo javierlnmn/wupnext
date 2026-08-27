@@ -1,0 +1,53 @@
+<div class="flex flex-col gap-2">
+{% for series in task_series %}
+  <div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 px-3 py-2.5 {% if not series.is_active %}opacity-60{% endif %}">
+    <div class="flex items-center gap-1">
+      {% if series.group %}
+      <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background-color: {{ series.group.color }}" title="{{ series.group.name }}"></span>
+      {% endif %}
+      <span class="flex-1 min-w-0 truncate px-1.5 text-sm font-medium text-slate-700 dark:text-slate-200">{{ series.name }}</span>
+      <form
+        class="flex shrink-0"
+        hx-post="{% url 'tasks:task-series-toggle-active' series.id %}{{ board_query }}"
+        hx-target="#queue-content"
+        hx-swap="innerHTML"
+      >
+        <button
+          type="submit"
+          class="w-9 h-9 grid place-items-center shrink-0 rounded-lg text-slate-400 hover:text-clay-600 dark:hover:text-clay-400 transition-colors"
+          aria-label="{% if series.is_active %}Pause series{% else %}Resume series{% endif %}"
+        >
+          {% if series.is_active %}
+            {% include 'common/icons/pause.html' with class='w-4 h-4' %}
+          {% else %}
+            {% include 'common/icons/play.html' with class='w-4 h-4' %}
+          {% endif %}
+        </button>
+      </form>
+      <button
+        type="button"
+        onclick="openEditSeriesForm({ id: {{ series.id }}, name: '{{ series.name|escapejs }}', weight: {{ series.weight }}, groupId: {{ series.group_id|default:'null' }}, frequency: '{{ series.frequency }}', interval: {{ series.interval }}, weekdays: [{{ series.weekdays|join:"," }}], dayOfMonth: {{ series.day_of_month }}, startsOn: '{{ series.starts_on|date:"Y-m-d" }}', endsOn: '{{ series.ends_on|date:"Y-m-d" }}', daysVisibleBeforeDue: {{ series.days_visible_before_due }}, subtasks: '{{ series.subtask_names_text|escapejs }}' })"
+        class="w-9 h-9 grid place-items-center shrink-0 rounded-lg text-slate-400 hover:text-clay-600 dark:hover:text-clay-400 transition-colors"
+        aria-label="Edit series"
+      >
+        {% include 'common/icons/edit.html' with class='w-4 h-4' %}
+      </button>
+      <button
+        type="button"
+        onclick="promptDelete('Delete recurring task', '{{ series.name|escapejs }}', 'The tasks it already made are kept.', '{% url 'tasks:task-series-detail' series.id %}{{ board_query }}')"
+        class="w-9 h-9 grid place-items-center shrink-0 rounded-lg text-slate-400 hover:text-rose-500 dark:hover:text-rose-400 transition-colors"
+        aria-label="Delete series"
+      >
+        {% include 'common/icons/trash.html' with class='w-4 h-4' %}
+      </button>
+    </div>
+    <p class="pl-1.5 text-[12px] text-slate-400 dark:text-slate-500">
+      {{ series.summary }}{% if not series.is_active %} · Paused{% endif %}
+    </p>
+  </div>
+{% endfor %}
+</div>
+
+{% if not task_series %}
+<p class="py-8 text-center text-sm text-slate-400 dark:text-slate-500">No recurring tasks yet.</p>
+{% endif %}

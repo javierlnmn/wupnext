@@ -1,0 +1,257 @@
+{% load ui %}
+<div
+  x-data="taskSeriesForm()"
+  @keydown.escape.window="seriesOpen = false"
+  @series-saved="seriesOpen = false; reset()"
+  @open-series.window="openSeries($event.detail)"
+>
+  {% drawer openStateKey="seriesOpen" %}
+    <div class="flex items-center justify-between px-6 py-5 border-b border-slate-200 dark:border-slate-800">
+      <h2 class="text-lg font-bold text-slate-900 dark:text-white" x-text="seriesId ? 'Edit recurring task' : 'New recurring task'"></h2>
+      <button
+        type="button"
+        @click="seriesOpen = false"
+        class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+        aria-label="Close"
+      >
+        {% include 'common/icons/close.html' with class='w-5 h-5' %}
+      </button>
+    </div>
+
+    <form
+      hx-post="{% url 'tasks:task-series' %}{{ board_query }}"
+      hx-target="#queue-content"
+      hx-swap="innerHTML"
+      hx-on::after-request="seriesFormComplete(event)"
+      class="flex-1 flex flex-col px-6 py-6 gap-6 overflow-y-auto"
+    >
+      <input type="hidden" name="series_id" :value="seriesId">
+      <input type="hidden" name="group_id" :value="groupId">
+      <input type="hidden" name="weekdays" :value="weekdays.join(',')">
+      <input type="hidden" name="weight" :value="weight">
+
+      <div>
+        <label for="series-name" class="block text-[13px] text-slate-500 dark:text-slate-400 mb-1.5">Name</label>
+        <input
+          required
+          type="text"
+          name="name"
+          id="series-name"
+          x-model="name"
+          placeholder="What comes back every time?"
+          class="w-full h-11 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl px-4 text-[15px] text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-600 outline-none focus:border-clay-500/50 focus:ring-1 focus:ring-clay-500/30 transition-all"
+        />
+      </div>
+
+      <div class="flex gap-3">
+        <div class="w-24">
+          <label for="series-interval" class="block text-[13px] text-slate-500 dark:text-slate-400 mb-1.5">Every</label>
+          <input
+            type="number"
+            name="interval"
+            id="series-interval"
+            min="1"
+            max="{{ max_series_interval }}"
+            x-model.number="interval"
+            class="w-full h-11 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl px-4 text-[15px] text-slate-900 dark:text-white outline-none focus:border-clay-500/50 focus:ring-1 focus:ring-clay-500/30 transition-all"
+          />
+        </div>
+        <div class="flex-1">
+          <label for="series-frequency" class="block text-[13px] text-slate-500 dark:text-slate-400 mb-1.5">Repeats</label>
+          <select
+            name="frequency"
+            id="series-frequency"
+            x-model="frequency"
+            class="w-full h-11 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl px-4 text-[15px] text-slate-900 dark:text-white outline-none focus:border-clay-500/50 focus:ring-1 focus:ring-clay-500/30 transition-all"
+          >
+            {% for value, label in Frequency.choices %}
+            <option value="{{ value }}">{{ label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+
+      <div x-show="frequency === '{{ Frequency.WEEKLY }}'">
+        <label class="block text-[13px] text-slate-500 dark:text-slate-400 mb-2">On</label>
+        <div class="flex flex-wrap gap-2">
+          {% for index, label in weekday_labels %}
+          <button
+            type="button"
+            @click="toggleWeekday({{ index }})"
+            class="w-11 h-9 rounded-lg text-[13px] font-medium border transition-colors"
+            :class="weekdays.includes({{ index }}) ? 'border-clay-400 bg-clay-500/10 text-clay-600 dark:text-clay-400' : 'border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 hover:border-slate-300 dark:hover:border-slate-600'"
+          >
+            {{ label }}
+          </button>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div x-show="frequency === '{{ Frequency.MONTHLY }}'">
+        <label for="series-day-of-month" class="block text-[13px] text-slate-500 dark:text-slate-400 mb-1.5">Day of the month</label>
+        <input
+          type="number"
+          name="day_of_month"
+          id="series-day-of-month"
+          min="1"
+          max="31"
+          x-model.number="dayOfMonth"
+          class="w-24 h-11 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl px-4 text-[15px] text-slate-900 dark:text-white outline-none focus:border-clay-500/50 focus:ring-1 focus:ring-clay-500/30 transition-all"
+        />
+        <p class="mt-1.5 text-[12px] text-slate-400 dark:text-slate-500">A short month uses its last day.</p>
+      </div>
+
+      <div>
+        <label class="block text-[13px] text-slate-500 dark:text-slate-400 mb-2">Group</label>
+        <div id="series-groups" class="flex flex-wrap gap-2">
+          {% include 'tasks/partials/groups/picker.html' %}
+        </div>
+      </div>
+
+      <div class="flex gap-3">
+        <div class="flex-1">
+          <label for="series-starts-on" class="block text-[13px] text-slate-500 dark:text-slate-400 mb-1.5">Starts on</label>
+          <input
+            type="date"
+            name="starts_on"
+            id="series-starts-on"
+            x-model="startsOn"
+            class="w-full h-11 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl px-4 text-[15px] text-slate-900 dark:text-white outline-none focus:border-clay-500/50 focus:ring-1 focus:ring-clay-500/30 transition-all"
+          />
+        </div>
+        <div class="flex-1">
+          <label for="series-ends-on" class="block text-[13px] text-slate-500 dark:text-slate-400 mb-1.5">Ends on</label>
+          <input
+            type="date"
+            name="ends_on"
+            id="series-ends-on"
+            x-model="endsOn"
+            class="w-full h-11 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl px-4 text-[15px] text-slate-900 dark:text-white outline-none focus:border-clay-500/50 focus:ring-1 focus:ring-clay-500/30 transition-all"
+          />
+        </div>
+      </div>
+
+      <div>
+        <label for="series-lead-time" class="block text-[13px] text-slate-500 dark:text-slate-400 mb-1.5">Show on the board days before</label>
+        <input
+          type="number"
+          name="days_visible_before_due"
+          id="series-lead-time"
+          min="0"
+          max="{{ max_series_days_visible_before_due }}"
+          x-model.number="daysVisibleBeforeDue"
+          class="w-24 h-11 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl px-4 text-[15px] text-slate-900 dark:text-white outline-none focus:border-clay-500/50 focus:ring-1 focus:ring-clay-500/30 transition-all"
+        />
+      </div>
+
+      <div>
+        <label class="block text-[13px] text-slate-500 dark:text-slate-400 mb-2">Weight</label>
+        <div class="flex items-center gap-1.5" @mouseleave="hover = 0">
+          <template x-for="i in {{ max_task_weight }}" :key="i">
+            <button
+              type="button"
+              @click="weight = (weight === i ? 0 : i)"
+              @mouseenter="hover = i"
+              class="p-1 transition-all hover:scale-110"
+              :class="(hover || weight) >= i ? 'text-amber-500' : 'text-slate-300 dark:text-slate-700'"
+              :aria-label="'Set weight to ' + i"
+            >
+              {% include 'common/icons/flame.html' with class='w-6 h-6' %}
+            </button>
+          </template>
+        </div>
+      </div>
+
+      <div>
+        <label for="series-subtasks" class="block text-[13px] text-slate-500 dark:text-slate-400 mb-1.5">Subtasks, one per line</label>
+        <textarea
+          name="subtasks"
+          id="series-subtasks"
+          rows="4"
+          x-model="subtasks"
+          placeholder="Check the inbox&#10;Send the report"
+          class="w-full bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl px-4 py-3 text-[15px] text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-600 outline-none focus:border-clay-500/50 focus:ring-1 focus:ring-clay-500/30 transition-all"
+        ></textarea>
+      </div>
+
+      <div class="flex-1"></div>
+
+      <button
+        type="submit"
+        class="w-full h-11 bg-clay-500 hover:bg-clay-600 text-white font-semibold rounded-xl transition-all"
+        x-text="seriesId ? 'Save changes' : 'Create recurring task'"
+      ></button>
+    </form>
+  {% enddrawer %}
+</div>
+
+<script>
+  document.addEventListener('alpine:init', () => {
+    Alpine.data('taskSeriesForm', () => ({
+      seriesOpen: false,
+      seriesId: null,
+      name: '',
+      groupId: null,
+      frequency: '{{ Frequency.WEEKLY }}',
+      interval: 1,
+      weekdays: [],
+      dayOfMonth: 1,
+      startsOn: '',
+      endsOn: '',
+      daysVisibleBeforeDue: 0,
+      weight: 0,
+      hover: 0,
+      subtasks: '',
+      reset() {
+        this.seriesId = null
+        this.name = ''
+        this.groupId = null
+        this.frequency = '{{ Frequency.WEEKLY }}'
+        this.interval = 1
+        this.weekdays = []
+        this.dayOfMonth = 1
+        this.startsOn = ''
+        this.endsOn = ''
+        this.daysVisibleBeforeDue = 0
+        this.weight = 0
+        this.hover = 0
+        this.subtasks = ''
+      },
+      toggleWeekday(day) {
+        this.weekdays = this.weekdays.includes(day)
+          ? this.weekdays.filter((current) => current !== day)
+          : [...this.weekdays, day].sort()
+      },
+      openSeries(detail = {}) {
+        this.reset()
+        this.seriesId = detail.id ?? null
+        this.name = detail.name ?? ''
+        this.groupId = detail.groupId ?? null
+        this.frequency = detail.frequency ?? '{{ Frequency.WEEKLY }}'
+        this.interval = detail.interval ?? 1
+        this.weekdays = detail.weekdays ?? []
+        this.dayOfMonth = detail.dayOfMonth ?? 1
+        this.startsOn = detail.startsOn ?? ''
+        this.endsOn = detail.endsOn ?? ''
+        this.daysVisibleBeforeDue = detail.daysVisibleBeforeDue ?? 0
+        this.weight = detail.weight ?? 0
+        this.subtasks = detail.subtasks ?? ''
+        this.seriesOpen = true
+      },
+    }))
+  })
+
+  function openNewSeriesForm() {
+    window.dispatchEvent(new CustomEvent('open-series', { detail: {} }))
+  }
+
+  function openEditSeriesForm(series) {
+    window.dispatchEvent(new CustomEvent('open-series', { detail: series }))
+  }
+
+  function seriesFormComplete(event) {
+    if (event.detail.successful) {
+      event.target.dispatchEvent(new CustomEvent('series-saved', { bubbles: true }))
+    }
+  }
+</script>
