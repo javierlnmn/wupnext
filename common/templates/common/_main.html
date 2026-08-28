@@ -47,6 +47,22 @@
       .no-spinner::-webkit-inner-spin-button,
       .no-spinner::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
 
+      /* Ambient ground: gives the glass chrome something to blur */
+      .page-glow {
+        position: fixed;
+        inset: 0;
+        z-index: -10;
+        pointer-events: none;
+        background:
+          radial-gradient(55rem 38rem at 12% -8%, rgba(226, 143, 95, .20), transparent 62%),
+          radial-gradient(45rem 32rem at 100% 104%, rgba(138, 155, 110, .16), transparent 62%);
+      }
+      .dark .page-glow {
+        background:
+          radial-gradient(55rem 38rem at 12% -8%, rgba(209, 121, 63, .15), transparent 62%),
+          radial-gradient(45rem 32rem at 100% 104%, rgba(113, 128, 90, .12), transparent 62%);
+      }
+
       /* Scrollbars: standard properties (Firefox, Chrome 121+, Safari 18.2+) */
       * { scrollbar-width: thin; scrollbar-color: #cbd5e1 transparent; }
       .dark, .dark * { scrollbar-color: #334155 transparent; }
@@ -71,6 +87,7 @@
     class="flex flex-col min-h-svh bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 transition-colors"
     hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}'
   >
+    <div class="page-glow" aria-hidden="true"></div>
     {% block content %} {% endblock %}
   </body>
 </html>

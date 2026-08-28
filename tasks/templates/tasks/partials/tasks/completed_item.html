@@ -1,55 +1,32 @@
-<div class="rounded-xl border border-emerald-200/60 dark:border-emerald-800/40 bg-white/50 dark:bg-slate-900/20 px-3 py-2.5">
-  <div class="flex flex-col gap-2 lg:flex-row lg:items-center lg:gap-3">
-    <div class="flex items-center gap-3 min-w-0 lg:flex-1">
-      <form
-        class="flex shrink-0"
-        hx-post="{% url 'tasks:task-toggle-complete' task.id %}{{ board_query }}"
-        hx-target="#queue-content"
-        hx-swap="innerHTML"
-      >
-        <button
-          type="submit"
-          class="w-5 h-5 rounded-full bg-emerald-500/15 dark:bg-emerald-500/20 border-2 border-emerald-500/40 flex items-center justify-center shrink-0 hover:border-emerald-500/70 transition-colors"
-          aria-label="Mark task incomplete"
-        >
-          {% include 'common/icons/check.html' with class='w-2.5 h-2.5 text-emerald-600 dark:text-emerald-400' %}
-        </button>
-      </form>
-      {% if not active_task_group and task.group %}
-      <span class="w-2 h-2 rounded-full shrink-0 opacity-60" style="background-color: {{ task.group.color }}" title="{{ task.group.name }}"></span>
-      {% endif %}
-      <span class="flex-1 min-w-0 text-[15px] text-emerald-800/40 dark:text-emerald-200/40 line-through lg:truncate">{{ task.name }}</span>
-    </div>
-    <div class="flex items-center gap-2 shrink-0 pl-8 lg:pl-0">
-      {% if task.subtask_count %}
-      <span class="shrink-0 inline-flex items-center gap-1 text-[11px] font-semibold tabular-nums text-emerald-700/70 dark:text-emerald-400/70 bg-emerald-100/70 dark:bg-emerald-500/10 rounded-full px-2 py-0.5">
-        {{ task.completed_subtask_count }}/{{ task.subtask_count }}
-      </span>
-      {% endif %}
-      {% include 'tasks/partials/tasks/weight_badge.html' with weight=task.weight muted=True %}
-      <span class="shrink-0 text-xs text-slate-400 dark:text-slate-600">{{ task.completed_at|date:"M j" }}</span>
-      <form
-        class="flex shrink-0"
-        hx-post="{% url 'tasks:task-archive' task.id %}{{ board_query }}"
-        hx-target="#queue-content"
-        hx-swap="innerHTML"
-      >
-        <button
-          type="submit"
-          class="shrink-0 text-slate-300 dark:text-slate-600 hover:text-clay-500 dark:hover:text-clay-400 transition-colors"
-          aria-label="Archive task"
-        >
-          {% include 'common/icons/archive.html' with class='w-5 h-5' stroke='1.5' %}
-        </button>
-      </form>
-    </div>
-  </div>
-
-  {% if task.subtask_count %}
-  <div class="mt-1.5 ml-7 pl-3.5 flex flex-col border-l border-emerald-200/70 dark:border-emerald-800/50">
-    {% for subtask in task.subtasks.all %}
-      {% include 'tasks/partials/tasks/subtask_item.html' with task=subtask %}
-    {% endfor %}
-  </div>
-  {% endif %}
+<div class="flex items-center gap-2.5 py-1" data-id="{{ task.id }}">
+  <form
+    class="flex shrink-0"
+    hx-post="{% url 'tasks:task-toggle-complete' task.id %}{{ board_query }}"
+    hx-target="#queue-content"
+    hx-swap="innerHTML"
+  >
+    <button
+      type="submit"
+      class="w-4 h-4 rounded-full bg-emerald-500/15 dark:bg-emerald-500/20 border-2 border-emerald-500/40 flex items-center justify-center shrink-0 hover:border-emerald-500/70 transition-colors"
+      aria-label="Mark task incomplete"
+    >
+      {% include 'common/icons/check.html' with class='w-2 h-2 text-emerald-600 dark:text-emerald-400' %}
+    </button>
+  </form>
+  <span class="flex-1 min-w-0 truncate text-[13px] text-slate-400 dark:text-slate-500 line-through">{{ task.name }}</span>
+  <span class="shrink-0 text-[11px] tabular-nums text-slate-300 dark:text-slate-600">{{ task.completed_at|date:"M j" }}</span>
+  <form
+    class="flex shrink-0"
+    hx-post="{% url 'tasks:task-archive' task.id %}{{ board_query }}"
+    hx-target="#queue-content"
+    hx-swap="innerHTML"
+  >
+    <button
+      type="submit"
+      class="shrink-0 text-slate-300 dark:text-slate-600 hover:text-clay-500 dark:hover:text-clay-400 transition-colors"
+      aria-label="Archive task"
+    >
+      {% include 'common/icons/archive.html' with class='w-4 h-4' stroke='1.5' %}
+    </button>
+  </form>
 </div>

@@ -1,4 +1,8 @@
-<div class="rounded-xl border border-clay-200/60 dark:border-clay-800/40 bg-white/50 dark:bg-slate-900/20 px-3 py-2.5" data-id="{{ task.id }}">
+<div
+  class="rounded-xl border border-l-[3px] border-slate-200/80 dark:border-slate-800 bg-white dark:bg-slate-900/60 shadow-sm px-3 py-2.5 transition-colors hover:border-clay-300 dark:hover:border-clay-700"
+  {% if not active_task_group and task.group %}style="border-left-color: {{ task.group.color }}" title="{{ task.group.name }}"{% endif %}
+  data-id="{{ task.id }}"
+>
   <div class="flex flex-col gap-2 lg:flex-row lg:items-center lg:gap-3">
     <div class="flex items-center gap-3 min-w-0 lg:flex-1">
       {% if reorderable %}
@@ -22,19 +26,12 @@
           aria-label="Mark task complete"
         ></button>
       </form>
-      {% if not active_task_group and task.group %}
-      <span class="w-2 h-2 rounded-full shrink-0" style="background-color: {{ task.group.color }}" title="{{ task.group.name }}"></span>
-      {% endif %}
-      <span class="flex-1 min-w-0 text-[15px] text-slate-800 dark:text-slate-200 lg:truncate">{{ task.name }}</span>
+      <span class="flex-1 min-w-0 text-[15px] font-medium text-slate-800 dark:text-slate-200 break-words lg:line-clamp-2">{{ task.name }}</span>
     </div>
     <div class="flex items-center gap-2 shrink-0 pl-8 lg:pl-0">
-      {% include 'tasks/partials/tasks/due_badge.html' %}
-      {% if task.subtask_count %}
-      <span class="shrink-0 inline-flex items-center gap-1 text-[11px] font-semibold tabular-nums text-clay-700 dark:text-clay-400 bg-clay-100/70 dark:bg-clay-500/10 rounded-full px-2 py-0.5">
-        {{ task.completed_subtask_count }}/{{ task.subtask_count }}
-      </span>
-      {% endif %}
       {% include 'tasks/partials/tasks/weight_badge.html' with weight=task.weight %}
+      {% include 'tasks/partials/tasks/due_badge.html' %}
+      <span class="text-[12px] tabular-nums text-slate-400 dark:text-slate-500 empty:hidden">{% if task.subtask_count %}{{ task.completed_subtask_count }}/{{ task.subtask_count }}{% endif %}</span>
       <button
         type="button"
         onclick="openNewSubtaskForm({{ task.id }})"
