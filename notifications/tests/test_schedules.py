@@ -9,8 +9,8 @@ from django_q.models import Schedule
 from django_q.scheduler import scheduler
 
 from notifications.management.commands.sync_notification_schedules import (
-    ENQUEUE_JOB,
     NAME_PREFIX,
+    SEND_JOB,
 )
 from notifications.registry import NOTIFICATIONS, get_notification_path
 from tasks.notifications.notifications.due_reminders import DueReminderNotification
@@ -35,7 +35,7 @@ class SyncNotificationSchedulesTests(TestCase):
         schedule = self.schedule()
         self.assertEqual(schedule.schedule_type, Schedule.CRON)
         self.assertEqual(schedule.cron, DueReminderNotification.schedule)
-        self.assertEqual(schedule.func, ENQUEUE_JOB)
+        self.assertEqual(schedule.func, SEND_JOB)
         self.assertEqual(schedule.repeats, -1)
         self.assertIn(SCHEDULE_NAME, output)
 
@@ -82,7 +82,7 @@ class SyncNotificationSchedulesTests(TestCase):
     def test_removes_a_schedule_that_is_no_longer_declared(self):
         Schedule.objects.create(
             name=f'{NAME_PREFIX}retired_event',
-            func=ENQUEUE_JOB,
+            func=SEND_JOB,
             schedule_type=Schedule.DAILY,
         )
 
@@ -116,7 +116,7 @@ class ScheduleFiringTests(TestCase):
             self.assertLogs('django-q', level='INFO'),
             mock.patch('django_q.conf.Conf.SYNC', True),
             mock.patch(
-                'notifications.jobs.enqueue_bulk_notification', return_value=None
+                'notifications.jobs.send_bulk_notification', return_value=None
             ) as job,
         ):
             scheduler()
@@ -133,7 +133,7 @@ class ScheduleFiringTests(TestCase):
             self.assertLogs('django-q', level='INFO'),
             mock.patch('django_q.conf.Conf.SYNC', True),
             mock.patch(
-                'notifications.jobs.enqueue_bulk_notification', return_value=None
+                'notifications.jobs.send_bulk_notification', return_value=None
             ),
         ):
             scheduler()

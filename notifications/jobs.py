@@ -12,5 +12,5 @@ def send_notification_to_user(notification_class_path, user_id):
     NotificationService(import_string(notification_class_path)()).send(user)
 
 
-def enqueue_bulk_notification(notification_class_path):
-    NotificationService(import_string(notification_class_path)()).enqueue_bulk()
+def send_bulk_notification(notification_class_path):
+    NotificationService(import_string(notification_class_path)()).send_bulk()

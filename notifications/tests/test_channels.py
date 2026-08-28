@@ -1,3 +1,5 @@
+from unittest import mock
+
 from django.conf import settings
 from django.core import mail
 from django.test import TestCase, override_settings
@@ -24,6 +26,10 @@ LIVE_WITH_KEY = override_settings(
 )
 
 
+def reminder_context():
+    return {'date': timezone.localdate(), 'overdue': [], 'due_today': []}
+
+
 class BaseChannelTests(TestCase):
     def test_cannot_instantiate_a_channel_without_deliver(self):
         class Hookless(BaseNotificationChannel):
@@ -31,6 +37,21 @@ class BaseChannelTests(TestCase):
 
         with self.assertRaises(TypeError):
             Hookless()
+
+    def test_a_channel_delivers_a_batch_one_by_one_unless_it_says_otherwise(self):
+        class Plain(BaseNotificationChannel):
+            key = 'plain'
+
+            def __init__(self):
+                self.delivered = []
+
+            def deliver(self, *, user, event, context):
+                self.delivered.append(user)
+
+        channel = Plain()
+        channel.deliver_bulk(event=EVENT, deliveries=[('ana', {}), ('bob', {})])
+
+        self.assertEqual(channel.delivered, ['ana', 'bob'])
 
 
 class ChannelAvailabilityTests(TestCase):
@@ -92,9 +113,7 @@ class EmailChannelTests(TestCase):
         self.user = UserFactory(email='user@example.com')
 
     def test_deliver_renders_subject_and_body(self):
-        context = {'date': timezone.localdate(), 'overdue': [], 'due_today': []}
-
-        self.channel.deliver(user=self.user, event=EVENT, context=context)
+        self.channel.deliver(user=self.user, event=EVENT, context=reminder_context())
 
         message = mail.outbox[0]
         self.assertIn('WupNext', message.subject)
@@ -105,6 +124,34 @@ class EmailChannelTests(TestCase):
 
         with self.assertRaises(MissingRecipient):
             self.channel.deliver(user=user, event=EVENT, context={})
+
+    def test_deliver_bulk_sends_one_message_per_user(self):
+        other = UserFactory(email='other@example.com')
+
+        self.channel.deliver_bulk(
+            event=EVENT,
+            deliveries=[
+                (self.user, reminder_context()),
+                (other, reminder_context()),
+            ],
+        )
+
+        self.assertCountEqual(
+            [message.to[0] for message in mail.outbox],
+            [self.user.email, other.email],
+        )
+
+    def test_deliver_bulk_hands_every_message_to_one_connection(self):
+        with mock.patch('notifications.channels.email.get_connection') as connection:
+            self.channel.deliver_bulk(
+                event=EVENT, deliveries=[(self.user, reminder_context())]
+            )
+
+        connection.return_value.send_messages.assert_called_once()
+
+    def test_the_email_channel_cannot_reach_a_user_without_an_address(self):
+        self.assertTrue(self.channel.can_deliver_to(self.user))
+        self.assertFalse(self.channel.can_deliver_to(UserFactory(email='')))
 
 
 @override_settings(SITE_URL=SITE_URL)

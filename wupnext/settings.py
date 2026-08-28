@@ -202,7 +202,7 @@ JET_THEMES = [
 ]
 
 # Email
-LIVE_EMAIL_BACKEND = 'anymail.backends.resend.EmailBackend'
+LIVE_EMAIL_BACKEND = 'notifications.backends.ResendBatchEmailBackend'
 
 EMAIL_BACKEND = os.getenv(
     'EMAIL_BACKEND',
@@ -226,8 +226,7 @@ Q_CLUSTER = {
     'retry': int(os.getenv('Q_RETRY', '120')),
     'catch_up': False,
     'orm': 'default',
-    # django-q logs its cluster and worker startup at INFO on its own handler.
-    'log_level': 'WARNING',
+    'sync': TESTING,
 }
 
 
@@ -261,6 +260,11 @@ LOGGING = {
             'propagate': False,
         },
         'accounts': {
+            'handlers': ['console'],
+            'level': 'WARNING' if TESTING else 'INFO',
+            'propagate': False,
+        },
+        'django-q': {
             'handlers': ['console'],
             'level': 'WARNING' if TESTING else 'INFO',
             'propagate': False,

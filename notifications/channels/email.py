@@ -1,6 +1,6 @@
 from django.conf import settings
 from django.core import signing
-from django.core.mail import EmailMultiAlternatives
+from django.core.mail import EmailMultiAlternatives, get_connection
 from django.template import TemplateDoesNotExist
 from django.template.loader import render_to_string
 from django.urls import reverse
@@ -27,6 +27,9 @@ class EmailChannel(BaseNotificationChannel):
             return True
 
         return has_resend_api_key()
+
+    def can_deliver_to(self, user):
+        return bool(user.email)
 
     def _get_unsubscribe_token(self, event, user):
         notification = NOTIFICATIONS.get(event)
@@ -76,6 +79,21 @@ class EmailChannel(BaseNotificationChannel):
 
         return f'{settings.SITE_URL}{path}?preferences=notifications'
 
+    def _build_user_message(self, event, user, context):
+        recipient = user.email
+        if not recipient:
+            raise MissingRecipient(f'No email address for {user}')
+
+        subject, body, html = self.render(event, {**context, 'user': user})
+
+        return self.build_message(
+            subject,
+            body,
+            html,
+            [recipient],
+            headers=self._get_unsubscribe_headers(event, user),
+        )
+
     def render(self, event, context):
         ctx = {
             'site_url': settings.SITE_URL,
@@ -104,15 +122,11 @@ class EmailChannel(BaseNotificationChannel):
         return message
 
     def deliver(self, *, user, event, context):
-        recipient = user.email
-        if not recipient:
-            raise MissingRecipient(f'No email address for {user}')
+        self._build_user_message(event, user, context).send()
 
-        subject, body, html = self.render(event, {**context, 'user': user})
-        self.build_message(
-            subject,
-            body,
-            html,
-            [recipient],
-            headers=self._get_unsubscribe_headers(event, user),
-        ).send()
+    def deliver_bulk(self, *, event, deliveries):
+        messages = [
+            self._build_user_message(event, user, context)
+            for user, context in deliveries
+        ]
+        get_connection().send_messages(messages)

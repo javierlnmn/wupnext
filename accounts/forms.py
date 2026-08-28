@@ -22,6 +22,6 @@ class PasswordResetForm(PasswordResetForm):
         user = context['user']
 
         try:
-            NotificationService(PasswordResetNotification()).send(user)
+            NotificationService(PasswordResetNotification()).enqueue_send(user)
         except Exception:
-            logger.exception('Failed to send password reset email to %s', user.pk)
+            logger.exception('Failed to queue password reset email for %s', user.pk)

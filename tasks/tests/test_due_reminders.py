@@ -9,7 +9,8 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from accounts.tests.factories import UserFactory
-from notifications.jobs import enqueue_bulk_notification
+from notifications.channels.email import EmailChannel
+from notifications.jobs import send_bulk_notification
 from notifications.models import NotificationLog
 from notifications.registry import get_notification_path
 from notifications.service import NotificationService
@@ -84,12 +85,12 @@ class SendDueRemindersTests(TestCase):
 
         self.assertEqual(len(mail.outbox), 0)
 
-    def test_one_user_failure_does_not_block_others(self):
+    def test_a_user_without_an_email_does_not_block_the_batch(self):
         no_email = UserFactory(email='')
         TaskFactory(user=no_email, due_date=self.today)
         TaskFactory(user=self.user, due_date=self.today)
 
-        with self.assertLogs('notifications.service', level='ERROR'):
+        with self.assertLogs('notifications.service', level='INFO'):
             NotificationService(DueReminderNotification()).send_bulk()
 
         self.assertEqual(len(mail.outbox), 1)
@@ -129,11 +130,11 @@ class SendDueRemindersJobTests(TestCase):
     def setUp(self):
         self.today = timezone.localdate()
         _, self.event_switch = enable_notification()
-        patcher = mock.patch('notifications.service.async_task')
-        self.async_task = patcher.start()
-        self.addCleanup(patcher.stop)
 
-    def test_enqueues_one_job_per_user_with_due_work(self):
+    def run_job(self):
+        send_bulk_notification(get_notification_path(DueReminderNotification))
+
+    def test_sends_one_email_per_user_with_due_work(self):
         overdue = UserFactory(email='overdue@example.com')
         TaskFactory(user=overdue, due_date=self.today - timedelta(days=1))
         due = UserFactory(email='due@example.com')
@@ -141,28 +142,31 @@ class SendDueRemindersJobTests(TestCase):
         quiet = UserFactory(email='quiet@example.com')
         TaskFactory(user=quiet, due_date=self.today + timedelta(days=1))
 
-        enqueue_bulk_notification(get_notification_path(DueReminderNotification))
+        self.run_job()
 
         self.assertCountEqual(
-            [call.args[2] for call in self.async_task.call_args_list],
-            [overdue.pk, due.pk],
+            [message.to[0] for message in mail.outbox],
+            [overdue.email, due.email],
         )
 
-    def test_sends_nothing_inline(self):
-        user = UserFactory(email='user@example.com')
-        TaskFactory(user=user, due_date=self.today)
+    def test_hands_the_whole_batch_to_the_channel_at_once(self):
+        for index in range(3):
+            user = UserFactory(email=f'user{index}@example.com')
+            TaskFactory(user=user, due_date=self.today)
 
-        enqueue_bulk_notification(get_notification_path(DueReminderNotification))
+        with mock.patch.object(EmailChannel, 'deliver_bulk') as deliver_bulk:
+            self.run_job()
 
-        self.assertEqual(len(mail.outbox), 0)
-        self.assertEqual(NotificationLog.objects.count(), 0)
+        deliver_bulk.assert_called_once()
+        self.assertEqual(len(deliver_bulk.call_args.kwargs['deliveries']), 3)
 
-    def test_enqueues_nothing_when_disabled_on_site(self):
+    def test_sends_nothing_when_disabled_on_site(self):
         self.event_switch.enabled = False
         self.event_switch.save()
         user = UserFactory(email='user@example.com')
         TaskFactory(user=user, due_date=self.today)
 
-        enqueue_bulk_notification(get_notification_path(DueReminderNotification))
+        self.run_job()
 
-        self.async_task.assert_not_called()
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertEqual(NotificationLog.objects.count(), 0)

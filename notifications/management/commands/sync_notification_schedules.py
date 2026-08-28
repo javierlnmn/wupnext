@@ -5,7 +5,7 @@ from notifications.base import BaseBulkNotification
 from notifications.exceptions import NotBulkNotification
 from notifications.registry import NOTIFICATIONS, get_notification_path
 
-ENQUEUE_JOB = 'notifications.jobs.enqueue_bulk_notification'
+SEND_JOB = 'notifications.jobs.send_bulk_notification'
 NAME_PREFIX = 'notification-'
 
 
@@ -48,7 +48,7 @@ class Command(BaseCommand):
             Schedule.objects.update_or_create(
                 name=name,
                 defaults={
-                    'func': ENQUEUE_JOB,
+                    'func': SEND_JOB,
                     'args': repr(get_notification_path(notification)),
                     'schedule_type': Schedule.CRON,
                     'cron': cron,

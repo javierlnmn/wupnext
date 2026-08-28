@@ -5,7 +5,8 @@ from django.test import TestCase
 from django.utils import timezone
 
 from accounts.tests.factories import UserFactory
-from notifications.jobs import send_notification_to_user
+from notifications.jobs import send_bulk_notification, send_notification_to_user
+from notifications.models import NotificationLog
 from notifications.registry import get_notification_path
 from notifications.tests.factories import enable_notification
 from tasks.notifications.notifications.due_reminders import DueReminderNotification
@@ -45,3 +46,44 @@ class SendNotificationToUserTests(TestCase):
         send_notification_to_user(NOTIFICATION, quiet.pk)
 
         self.assertEqual(len(mail.outbox), 0)
+
+
+class SendBulkNotificationTests(TestCase):
+    def setUp(self):
+        enable_notification()
+        self.user = UserFactory(email='user@example.com')
+        TaskFactory(
+            user=self.user,
+            name='Renew the domain',
+            due_date=timezone.localdate() - timedelta(days=1),
+        )
+
+    def test_delivers_to_every_resolved_recipient(self):
+        other = UserFactory(email='other@example.com')
+        TaskFactory(user=other, name='Pay the invoice', due_date=timezone.localdate())
+
+        send_bulk_notification(NOTIFICATION)
+
+        self.assertEqual(len(mail.outbox), 2)
+        self.assertCountEqual(
+            [message.to[0] for message in mail.outbox],
+            ['user@example.com', 'other@example.com'],
+        )
+        bodies = '\n'.join(message.body for message in mail.outbox)
+        self.assertIn('Renew the domain', bodies)
+        self.assertIn('Pay the invoice', bodies)
+
+    def test_does_nothing_when_nobody_has_work_due(self):
+        self.user.tasks.all().delete()
+
+        send_bulk_notification(NOTIFICATION)
+
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertEqual(NotificationLog.objects.count(), 0)
+
+    def test_leaves_out_a_user_with_nothing_due(self):
+        UserFactory(email='quiet@example.com')
+
+        send_bulk_notification(NOTIFICATION)
+
+        self.assertEqual([message.to for message in mail.outbox], [[self.user.email]])

@@ -9,6 +9,7 @@ from django.utils.module_loading import import_string
 
 from accounts.tests.factories import UserFactory
 from notifications.base import BaseBulkNotification, BaseNotification
+from notifications.channels.email import EmailChannel
 from notifications.exceptions import (
     MissingRecipient,
     NotBulkNotification,
@@ -21,6 +22,7 @@ from notifications.service import (
     SKIP_DISABLED_ON_SITE,
     SKIP_NO_CHANNEL_DECLARED,
     SKIP_NOT_APPLICABLE,
+    SKIP_UNREACHABLE,
     SKIP_USER_OPTED_OUT,
     NotificationService,
 )
@@ -328,9 +330,15 @@ class SendBulkTests(TestCase):
     def setUp(self):
         self.user = UserFactory()
         self.channel_switch, self.event_switch = enable_notification()
-        patcher = mock.patch.object(NotificationService, 'notify')
-        self.notify = patcher.start()
+        patcher = mock.patch.object(EmailChannel, 'deliver_bulk')
+        self.deliver_bulk = patcher.start()
         self.addCleanup(patcher.stop)
+
+    def recipients(self):
+        return {
+            user: context
+            for user, context in self.deliver_bulk.call_args.kwargs['deliveries']
+        }
 
     def test_sends_nothing_when_the_event_is_disabled_on_site(self):
         self.event_switch.enabled = False
@@ -338,24 +346,23 @@ class SendBulkTests(TestCase):
 
         NotificationService(BulkHost()).send_bulk()
 
-        self.notify.assert_not_called()
+        self.deliver_bulk.assert_not_called()
 
     @LIVE_WITHOUT_KEY
     def test_sends_nothing_when_the_channel_cannot_send(self):
         NotificationService(BulkHost()).send_bulk()
 
-        self.notify.assert_not_called()
+        self.deliver_bulk.assert_not_called()
 
-    def test_notifies_each_recipient_with_its_own_context(self):
+    def test_delivers_the_whole_batch_in_one_call(self):
         other = UserFactory()
 
         NotificationService(BulkHost()).send_bulk()
 
-        notified = {
-            call.args[0]: call.kwargs['context'] for call in self.notify.call_args_list
-        }
+        self.deliver_bulk.assert_called_once()
+        self.assertEqual(self.deliver_bulk.call_args.kwargs['event'], EVENT)
         self.assertEqual(
-            notified,
+            self.recipients(),
             {
                 self.user: {'username': self.user.username},
                 other: {'username': other.username},
@@ -367,106 +374,86 @@ class SendBulkTests(TestCase):
 
         NotificationService(BulkHost()).send_bulk()
 
-        self.notify.assert_called_once()
-        self.assertEqual(self.notify.call_args.args[0], self.user)
+        self.assertEqual(list(self.recipients()), [self.user])
 
     def test_skips_a_user_who_opted_out(self):
         NotificationUserPreferenceFactory(user=self.user, enabled=False)
 
         NotificationService(BulkHost()).send_bulk()
 
-        self.notify.assert_not_called()
+        self.deliver_bulk.assert_not_called()
 
-    def test_passes_the_dedup_key(self):
+    def test_skips_a_user_the_channel_cannot_reach(self):
+        self.user.email = ''
+        self.user.save()
+        other = UserFactory()
+
+        NotificationService(BulkHost()).send_bulk()
+
+        self.assertEqual(list(self.recipients()), [other])
+
+    def test_logs_one_row_per_delivery(self):
+        UserFactory()
+
+        NotificationService(BulkHost()).send_bulk()
+
+        self.assertEqual(NotificationLog.objects.count(), 2)
+
+    def test_the_dedup_key_holds_across_batches(self):
         class Deduped(BulkHost):
             def dedup_key(self, user, context):
                 return context['username']
 
         NotificationService(Deduped()).send_bulk()
+        NotificationService(Deduped()).send_bulk()
 
-        self.assertEqual(self.notify.call_args.kwargs['dedup_key'], self.user.username)
+        self.deliver_bulk.assert_called_once()
+        self.assertEqual(NotificationLog.objects.count(), 1)
 
-    def test_one_failure_does_not_stop_the_batch(self):
+    def test_a_failed_batch_drops_its_logs_and_reports(self):
         UserFactory()
-        self.notify.side_effect = [Exception('boom'), None]
+        self.deliver_bulk.side_effect = Exception('boom')
 
-        with self.assertLogs('notifications.service', level='ERROR'):
+        with self.assertLogs('notifications.service', level='ERROR') as caught:
             NotificationService(BulkHost()).send_bulk()
 
-        self.assertEqual(self.notify.call_count, 2)
+        self.assertEqual(NotificationLog.objects.count(), 0)
+        self.assertIn(Channel.EMAIL, caught.output[0])
 
     def test_resolves_the_batch_without_querying_per_user(self):
         for _ in range(8):
             UserFactory()
 
-        with self.assertNumQueries(3):
-            NotificationService(BulkHost()).send_bulk()
+        with mock.patch.object(
+            NotificationService, '_check_dedup_logs', return_value=(mock.Mock(), True)
+        ):
+            with self.assertNumQueries(3):
+                NotificationService(BulkHost()).send_bulk()
 
-        self.assertEqual(self.notify.call_count, 9)
+        self.assertEqual(len(self.recipients()), 9)
 
 
-class EnqueueTests(TestCase):
+class EnqueueSendTests(TestCase):
     def setUp(self):
         self.user = UserFactory()
-        self.channel_switch, self.event_switch = enable_notification()
+        enable_notification()
         patcher = mock.patch('notifications.service.async_task')
         self.async_task = patcher.start()
         self.addCleanup(patcher.stop)
 
-    def test_enqueues_one_job_per_recipient(self):
-        other = UserFactory()
+    def test_enqueues_a_resolvable_job_for_the_user(self):
+        NotificationService(SingleHost()).enqueue_send(self.user)
 
-        NotificationService(BulkHost()).enqueue_bulk()
-
-        self.assertCountEqual(
-            [call.args[2] for call in self.async_task.call_args_list],
-            [self.user.pk, other.pk],
-        )
-
-    def test_enqueues_a_resolvable_job_and_notification(self):
-        NotificationService(BulkHost()).enqueue_bulk()
-
-        job, path, _ = self.async_task.call_args.args
+        job, path, user_id = self.async_task.call_args.args
         self.assertIs(import_string(job), send_notification_to_user)
-        self.assertIs(import_string(path), BulkHost)
+        self.assertIs(import_string(path), SingleHost)
+        self.assertEqual(user_id, self.user.pk)
 
-    def test_enqueues_nothing_when_the_event_is_disabled_on_site(self):
-        self.event_switch.enabled = False
-        self.event_switch.save()
+    def test_sends_nothing_inline(self):
+        NotificationService(SingleHost()).enqueue_send(self.user)
 
-        NotificationService(BulkHost()).enqueue_bulk()
-
-        self.async_task.assert_not_called()
-
-    def test_enqueues_nothing_when_the_channel_is_disabled_on_site(self):
-        self.channel_switch.enabled = False
-        self.channel_switch.save()
-
-        NotificationService(BulkHost()).enqueue_bulk()
-
-        self.async_task.assert_not_called()
-
-    @LIVE_WITHOUT_KEY
-    def test_enqueues_nothing_when_the_channel_cannot_send(self):
-        NotificationService(BulkHost()).enqueue_bulk()
-
-        self.async_task.assert_not_called()
-
-    def test_enqueues_nothing_for_a_user_who_opted_out(self):
-        NotificationUserPreferenceFactory(user=self.user, enabled=False)
-
-        NotificationService(BulkHost()).enqueue_bulk()
-
-        self.async_task.assert_not_called()
-
-    def test_resolves_the_batch_without_querying_per_user(self):
-        for _ in range(8):
-            UserFactory()
-
-        with self.assertNumQueries(3):
-            NotificationService(BulkHost()).enqueue_bulk()
-
-        self.assertEqual(self.async_task.call_count, 9)
+        self.assertEqual(len(mail.outbox), 0)
+        self.assertEqual(NotificationLog.objects.count(), 0)
 
 
 class MandatoryHost(SingleHost):
@@ -539,22 +526,22 @@ class MandatoryTests(TestCase):
         with self.assertNumQueries(0):
             NotificationService(MandatoryHost()).send(self.user)
 
+    def batch(self, notification):
+        with mock.patch.object(EmailChannel, 'deliver_bulk') as deliver_bulk:
+            NotificationService(notification).send_bulk()
+
+        return [user for user, _ in deliver_bulk.call_args.kwargs['deliveries']]
+
     def test_reaches_every_recipient_in_bulk(self):
         other = UserFactory()
 
-        NotificationService(MandatoryBulkHost()).send_bulk()
-
-        self.assertCountEqual(
-            [call.args[0] for call in self.notify.call_args_list], [self.user, other]
-        )
+        self.assertCountEqual(self.batch(MandatoryBulkHost()), [self.user, other])
 
     def test_reaches_a_recipient_in_bulk_who_opted_out(self):
         enable_notification()
         NotificationUserPreferenceFactory(user=self.user, enabled=False)
 
-        NotificationService(MandatoryBulkHost()).send_bulk()
-
-        self.notify.assert_called_once()
+        self.assertEqual(self.batch(MandatoryBulkHost()), [self.user])
 
 
 class SkipLoggingTests(TestCase):
@@ -645,6 +632,16 @@ class SkipLoggingTests(TestCase):
         for user in (self.user, other):
             self.assertIn(str(user.pk), output)
 
+    def test_a_bulk_batch_names_a_user_it_cannot_reach(self):
+        enable_notification()
+        self.user.email = ''
+        self.user.save()
+
+        output = self.skips(lambda: NotificationService(BulkHost()).send_bulk())
+
+        self.assertIn(SKIP_UNREACHABLE, output)
+        self.assertIn(Channel.EMAIL, output)
+
     def test_a_delivered_notification_logs_no_skip(self):
         enable_notification()
 
@@ -653,7 +650,7 @@ class SkipLoggingTests(TestCase):
 
 
 class BulkOnlyTests(TestCase):
-    """send_bulk and enqueue_bulk need a notification that declares recipients."""
+    """send_bulk needs a notification that declares recipients."""
 
     def setUp(self):
         enable_notification()
@@ -661,10 +658,6 @@ class BulkOnlyTests(TestCase):
     def test_send_bulk_rejects_a_single_notification(self):
         with self.assertRaises(NotBulkNotification):
             NotificationService(SingleHost()).send_bulk()
-
-    def test_enqueue_bulk_rejects_a_single_notification(self):
-        with self.assertRaises(NotBulkNotification):
-            NotificationService(SingleHost()).enqueue_bulk()
 
     def test_the_error_names_the_notification(self):
         with self.assertRaises(NotBulkNotification) as caught:

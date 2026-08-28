@@ -121,9 +121,10 @@ class ResetRequestTests(TestCase):
 
         self.assertEqual(len(mail.outbox), 0)
 
-    def test_a_failed_send_does_not_leak_as_an_error(self):
+    def test_a_failed_queue_does_not_leak_as_an_error(self):
         with mock.patch(
-            'accounts.forms.NotificationService.send', side_effect=Exception('boom')
+            'accounts.forms.NotificationService.enqueue_send',
+            side_effect=Exception('boom'),
         ):
             with self.assertLogs('accounts.forms', level='ERROR'):
                 response = self.request_reset()
