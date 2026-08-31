@@ -10,6 +10,7 @@ from notifications.service import NotificationService
 from notifications.tests.factories import (
     NotificationUserPreferenceFactory,
     enable_notification,
+    patch_timezone_now,
 )
 from tasks.notifications.notifications.monthly_summary import MonthlySummaryNotification
 from tasks.tests.factories import GroupFactory, TaskFactory
@@ -215,6 +216,8 @@ class RecipientTests(TestCase):
 
 class MonthlySummaryDeliveryTests(TestCase):
     def setUp(self):
+        # The summary only goes out on the first day of the user's month.
+        self.enterContext(patch_timezone_now(day=1))
         self.user = UserFactory(email='user@example.com')
         enable_notification(event=EVENT, channel=Channel.EMAIL)
         self.end = last_month_end()

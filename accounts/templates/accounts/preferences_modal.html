@@ -1,6 +1,6 @@
 {% load ui %}
 <div
-  x-data="{ prefsOpen: false, tab: 'pomodoro' }"
+  x-data="{ prefsOpen: false, tab: 'general' }"
   x-init="$nextTick(openPreferencesFromUrl)"
   @open-preferences.window="prefsOpen = true; tab = $event.detail?.tab ?? tab"
   @close-preferences="prefsOpen = false"
@@ -26,37 +26,54 @@
         </button>
       </div>
 
-      <nav class="flex gap-6 px-6 border-b border-slate-200 dark:border-slate-800 shrink-0">
-        <button
-          type="button"
-          @click="tab = 'pomodoro'"
-          :class="tab === 'pomodoro' ? 'border-clay-500 text-slate-900 dark:text-white' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'"
-          class="flex items-center gap-2 -mb-px py-3 border-b-2 text-sm font-semibold transition-colors"
-        >
-          {% include 'common/icons/clock.html' with class='w-4 h-4' %}
-          Pomodoro
-        </button>
-        <button
-          type="button"
-          @click="tab = 'notifications'"
-          :class="tab === 'notifications' ? 'border-clay-500 text-slate-900 dark:text-white' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'"
-          class="flex items-center gap-2 -mb-px py-3 border-b-2 text-sm font-semibold transition-colors"
-        >
-          {% include 'common/icons/bell.html' with class='w-4 h-4' %}
-          Notifications
-        </button>
-        <button
-          type="button"
-          @click="tab = 'mcp'"
-          :class="tab === 'mcp' ? 'border-clay-500 text-slate-900 dark:text-white' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'"
-          class="flex items-center gap-2 -mb-px py-3 border-b-2 text-sm font-semibold transition-colors"
-        >
-          {% include 'common/icons/plug.html' with class='w-4 h-4' %}
-          MCP server
-        </button>
-      </nav>
+      <div class="border-b border-slate-200 dark:border-slate-800 shrink-0">
+        <nav class="flex gap-6 px-6 -mb-px overflow-x-auto no-scrollbar">
+          <button
+            type="button"
+            @click="tab = 'general'"
+            :class="tab === 'general' ? 'border-clay-500 text-slate-900 dark:text-white' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'"
+            class="flex items-center gap-2 shrink-0 py-3 border-b-2 text-sm font-semibold transition-colors"
+          >
+            {% include 'common/icons/sliders.html' with class='w-4 h-4' %}
+            General
+          </button>
+          <button
+            type="button"
+            @click="tab = 'pomodoro'"
+            :class="tab === 'pomodoro' ? 'border-clay-500 text-slate-900 dark:text-white' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'"
+            class="flex items-center gap-2 shrink-0 py-3 border-b-2 text-sm font-semibold transition-colors"
+          >
+            {% include 'common/icons/clock.html' with class='w-4 h-4' %}
+            Pomodoro
+          </button>
+          <button
+            type="button"
+            @click="tab = 'notifications'"
+            :class="tab === 'notifications' ? 'border-clay-500 text-slate-900 dark:text-white' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'"
+            class="flex items-center gap-2 shrink-0 py-3 border-b-2 text-sm font-semibold transition-colors"
+          >
+            {% include 'common/icons/bell.html' with class='w-4 h-4' %}
+            Notifications
+          </button>
+          <button
+            type="button"
+            @click="tab = 'mcp'"
+            :class="tab === 'mcp' ? 'border-clay-500 text-slate-900 dark:text-white' : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200'"
+            class="flex items-center gap-2 shrink-0 py-3 border-b-2 text-sm font-semibold transition-colors"
+          >
+            {% include 'common/icons/plug.html' with class='w-4 h-4' %}
+            MCP server
+          </button>
+        </nav>
+      </div>
 
       <div class="flex-1 min-h-0 overflow-y-auto px-6 py-6">
+        <div
+          x-show="tab === 'general'"
+          hx-get="{% url 'accounts:general_preferences' %}"
+          hx-trigger="open-preferences from:window"
+          hx-swap="innerHTML"
+        ></div>
         <div
           x-show="tab === 'pomodoro'"
           hx-get="{% url 'pomodoro:preferences' %}"
@@ -90,7 +107,7 @@
 </div>
 
 <script>
-  const PREFERENCES_TABS = ['pomodoro', 'notifications', 'mcp']
+  const PREFERENCES_TABS = ['general', 'pomodoro', 'notifications', 'mcp']
 
   function openPreferencesFromUrl() {
     const tab = new URLSearchParams(location.search).get('preferences')

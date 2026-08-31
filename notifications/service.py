@@ -1,6 +1,7 @@
 import logging
 from collections import defaultdict, namedtuple
 
+from django.utils import timezone
 from django_q.tasks import async_task
 
 from .base import BaseBulkNotification
@@ -12,6 +13,7 @@ from .models import (
     NotificationUserPreference,
 )
 from .registry import get_notification_path
+from .timezones import get_zones_past_local_time
 
 logger = logging.getLogger(__name__)
 
@@ -121,6 +123,13 @@ class NotificationService:
 
         recipients = self.notification.recipients()
 
+        if self.notification.local_time is not None:
+            recipients = recipients.filter(
+                timezone__in=get_zones_past_local_time(
+                    self.notification.local_time, self.notification.local_day
+                )
+            )
+
         if not self.notification.optional:
             return {user: list(self.channels) for user in recipients}
 
@@ -130,13 +139,14 @@ class NotificationService:
         deliveries = defaultdict(list)
 
         for user, channels in self._get_notification_deliveries().items():
-            context = self.notification.context(user)
+            with timezone.override(user.timezone):
+                context = self.notification.context(user)
 
-            if not self.notification.is_applicable_for(user, context):
-                self._log_skip(user, SKIP_NOT_APPLICABLE)
-                continue
+                if not self.notification.is_applicable_for(user, context):
+                    self._log_skip(user, SKIP_NOT_APPLICABLE)
+                    continue
 
-            dedup_key = self.notification.dedup_key(user, context)
+                dedup_key = self.notification.dedup_key(user, context)
 
             for channel_key in channels:
                 if not get_channel(channel_key).can_deliver_to(user):
@@ -175,18 +185,16 @@ class NotificationService:
             )
 
     def _deliver(self, user, channels):
-        context = self.notification.context(user)
+        with timezone.override(user.timezone):
+            context = self.notification.context(user)
 
-        if not self.notification.is_applicable_for(user, context):
-            self._log_skip(user, SKIP_NOT_APPLICABLE)
-            return
+            if not self.notification.is_applicable_for(user, context):
+                self._log_skip(user, SKIP_NOT_APPLICABLE)
+                return
 
-        self.notify(
-            user,
-            channels=channels,
-            context=context,
-            dedup_key=self.notification.dedup_key(user, context),
-        )
+            dedup_key = self.notification.dedup_key(user, context)
+
+        self.notify(user, channels=channels, context=context, dedup_key=dedup_key)
 
     def send(self, user):
         channels = (

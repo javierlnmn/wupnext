@@ -27,6 +27,7 @@ class PreferencesViewTests(TestCase):
             'long_break': 20,
             'long_every': 3,
             'sentinel': '1',
+            'timezone': 'Europe/Madrid',
         }
         data.update(overrides)
         return data
@@ -39,12 +40,14 @@ class PreferencesViewTests(TestCase):
 
         self.assertEqual(self.client.post(self.url).status_code, 302)
 
-    def test_one_post_saves_both_tabs(self):
+    def test_one_post_saves_every_tab(self):
         response = self.client.post(self.url, self.payload(**{EMAIL_FIELD: 'on'}))
 
+        self.user.refresh_from_db()
         self.assertEqual(response.json(), {'ok': True})
         self.assertEqual(self.pomodoro().focus, 30)
         self.assertTrue(NotificationUserPreference.objects.get(user=self.user).enabled)
+        self.assertEqual(self.user.timezone, 'Europe/Madrid')
 
     def test_an_unchecked_toggle_is_stored_as_an_opt_out(self):
         response = self.client.post(self.url, self.payload())
@@ -52,7 +55,13 @@ class PreferencesViewTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertFalse(NotificationUserPreference.objects.get(user=self.user).enabled)
 
-    def test_an_invalid_duration_saves_neither_tab(self):
+    def test_an_unknown_timezone_is_rejected(self):
+        response = self.client.post(self.url, self.payload(timezone='Mars/Olympus'))
+
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('timezone', response.json()['errors'])
+
+    def test_an_invalid_duration_saves_nothing(self):
         response = self.client.post(
             self.url, self.payload(focus=999, **{EMAIL_FIELD: 'on'})
         )
@@ -62,7 +71,7 @@ class PreferencesViewTests(TestCase):
         self.assertEqual(self.pomodoro().focus, 25)
         self.assertFalse(NotificationUserPreference.objects.exists())
 
-    def test_a_missing_notifications_sentinel_saves_neither_tab(self):
+    def test_a_missing_notifications_sentinel_saves_nothing(self):
         NotificationUserPreferenceFactory(user=self.user, enabled=True)
         payload = self.payload()
         payload.pop('sentinel')
@@ -74,7 +83,7 @@ class PreferencesViewTests(TestCase):
         self.assertEqual(self.pomodoro().focus, 25)
         self.assertTrue(NotificationUserPreference.objects.get(user=self.user).enabled)
 
-    def test_reports_errors_from_both_tabs_together(self):
+    def test_reports_errors_from_every_tab_together(self):
         payload = self.payload(focus=999)
         payload.pop('sentinel')
 
@@ -104,7 +113,8 @@ class PreferencesModalTests(TestCase):
         self.assertIn(f'hx-get="{reverse("pomodoro:preferences")}"', html)
         self.assertIn(f'hx-get="{reverse("notifications:preferences")}"', html)
         self.assertIn(f'hx-get="{reverse("accounts:mcp_preferences")}"', html)
-        self.assertEqual(html.count('hx-trigger="open-preferences from:window"'), 3)
+        self.assertIn(f'hx-get="{reverse("accounts:general_preferences")}"', html)
+        self.assertEqual(html.count('hx-trigger="open-preferences from:window"'), 4)
 
     def test_one_form_posts_everything_to_the_central_view(self):
         html = self.board()
@@ -128,15 +138,29 @@ class PreferencesModalTests(TestCase):
 
         self.assertNotIn(f'name="{EMAIL_FIELD}"', html)
         self.assertNotIn('name="focus"', html)
+        self.assertNotIn('name="timezone"', html)
 
 
 class MissingTabTests(PreferencesViewTests):
-    def test_a_missing_pomodoro_tab_saves_neither_tab(self):
+    def test_a_missing_pomodoro_tab_saves_nothing(self):
         payload = {'sentinel': '1', EMAIL_FIELD: 'on'}
 
         response = self.client.post(self.url, payload)
 
         self.assertEqual(response.status_code, 400)
         self.assertIn('focus', response.json()['errors'])
+        self.assertEqual(self.pomodoro().focus, 25)
+        self.assertFalse(NotificationUserPreference.objects.exists())
+
+    def test_a_missing_general_tab_saves_nothing(self):
+        payload = self.payload(**{EMAIL_FIELD: 'on'})
+        payload.pop('timezone')
+
+        response = self.client.post(self.url, payload)
+
+        self.user.refresh_from_db()
+        self.assertEqual(response.status_code, 400)
+        self.assertIn('timezone', response.json()['errors'])
+        self.assertEqual(self.user.timezone, 'UTC')
         self.assertEqual(self.pomodoro().focus, 25)
         self.assertFalse(NotificationUserPreference.objects.exists())

@@ -20,6 +20,8 @@ class BaseNotification(ABC):
 
 class BaseBulkNotification(BaseNotification):
     schedule = ''
+    local_time = None
+    local_day = None
 
     @abstractmethod
     def recipients(self): ...

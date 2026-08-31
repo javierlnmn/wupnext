@@ -8,7 +8,7 @@ from accounts.tests.factories import UserFactory
 from notifications.jobs import send_bulk_notification, send_notification_to_user
 from notifications.models import NotificationLog
 from notifications.registry import get_notification_path
-from notifications.tests.factories import enable_notification
+from notifications.tests.factories import enable_notification, patch_timezone_now
 from tasks.notifications.notifications.due_reminders import DueReminderNotification
 from tasks.tests.factories import TaskFactory
 
@@ -50,6 +50,7 @@ class SendNotificationToUserTests(TestCase):
 
 class SendBulkNotificationTests(TestCase):
     def setUp(self):
+        self.enterContext(patch_timezone_now())
         enable_notification()
         self.user = UserFactory(email='user@example.com')
         TaskFactory(

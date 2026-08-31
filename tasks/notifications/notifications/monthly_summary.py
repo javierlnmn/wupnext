@@ -1,4 +1,4 @@
-from datetime import timedelta
+from datetime import time, timedelta
 
 from django.contrib.auth import get_user_model
 from django.db.models import Q
@@ -17,7 +17,9 @@ class MonthlySummaryNotification(BaseBulkNotification):
     label = 'Monthly summary'
     description = 'What you closed last month, and what is still open.'
     channels = (Channel.EMAIL,)
-    schedule = '0 8 1 * *'
+    schedule = '0 * * * *'
+    local_time = time(8, 0)
+    local_day = 1
 
     def is_applicable_for(self, user, context):
         return bool(context['completed'] or context['pending'] or context['overdue'])
@@ -26,9 +28,12 @@ class MonthlySummaryNotification(BaseBulkNotification):
         return f'{context["period_start"]:%Y-%m}'
 
     def recipients(self):
+        # The period follows the user's local date, so context() reports it.
         return get_user_model().objects.filter(
             is_active=True,
-            pk__in=self._get_reportable_tasks().values('user_id'),
+            pk__in=Task.objects.filter_unarchived()
+            .filter(parent__isnull=True)
+            .values('user_id'),
         )
 
     def context(self, user):

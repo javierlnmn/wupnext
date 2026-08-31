@@ -4,6 +4,7 @@ from django.core.mail import EmailMultiAlternatives, get_connection
 from django.template import TemplateDoesNotExist
 from django.template.loader import render_to_string
 from django.urls import reverse
+from django.utils import timezone
 
 from ..exceptions import MissingRecipient
 from ..models import Channel
@@ -84,7 +85,8 @@ class EmailChannel(BaseNotificationChannel):
         if not recipient:
             raise MissingRecipient(f'No email address for {user}')
 
-        subject, body, html = self.render(event, {**context, 'user': user})
+        with timezone.override(user.timezone):
+            subject, body, html = self.render(event, {**context, 'user': user})
 
         return self.build_message(
             subject,

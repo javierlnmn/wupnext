@@ -23,7 +23,7 @@ A dynamic and focused task list:
 
 ## Development
 
-Development runs directly on the host (no Docker) — Poetry for the Python side, npm for Tailwind.
+Development runs directly on the host and requires Poetry for the Python side, npm for Tailwind.
 
 ### Prerequisites
 

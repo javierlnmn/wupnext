@@ -48,8 +48,9 @@ class SyncNotificationSchedulesTests(TestCase):
         self.run_command()
 
         next_run = self.schedule().next_run
-        self.assertEqual((next_run.hour, next_run.minute), (7, 0))
+        self.assertEqual(next_run.minute, 0)
         self.assertGreater(next_run, timezone.now())
+        self.assertLess(next_run, timezone.now() + timedelta(hours=1))
 
     def test_only_declaring_notifications_get_a_schedule(self):
         self.run_command()
@@ -77,7 +78,7 @@ class SyncNotificationSchedulesTests(TestCase):
 
         schedule = self.schedule()
         self.assertEqual(schedule.cron, DueReminderNotification.schedule)
-        self.assertEqual(schedule.next_run.hour, 7)
+        self.assertLess(schedule.next_run, timezone.now() + timedelta(hours=1))
 
     def test_removes_a_schedule_that_is_no_longer_declared(self):
         Schedule.objects.create(

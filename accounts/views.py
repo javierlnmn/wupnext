@@ -18,6 +18,7 @@ from notifications.forms import NotificationPreferencesForm
 from pomodoro.forms import PomodoroPreferencesForm
 from pomodoro.models import PomodoroUserPreference
 
+from .forms import UserPreferencesForm
 from .utils import get_oauth2_clients_for_user
 
 
@@ -28,6 +29,7 @@ class PreferencesView(LoginRequiredMixin, View):
                 request.POST, instance=PomodoroUserPreference.for_user(request.user)
             ),
             NotificationPreferencesForm(request.POST, user=request.user),
+            UserPreferencesForm(request.POST, instance=request.user),
         ]
 
         if not all([form.is_valid() for form in forms]):
@@ -41,6 +43,15 @@ class PreferencesView(LoginRequiredMixin, View):
                 form.save()
 
         return JsonResponse({'ok': True})
+
+
+class GeneralPreferencesView(LoginRequiredMixin, View):
+    def get(self, request):
+        return render(
+            request,
+            'accounts/general_preferences_fields.html',
+            {'form': UserPreferencesForm(instance=request.user)},
+        )
 
 
 class MCPPreferencesView(LoginRequiredMixin, View):

@@ -1,4 +1,7 @@
+from unittest import mock
+
 import factory
+from django.utils import timezone
 
 from accounts.tests.factories import UserFactory
 from notifications.models import (
@@ -57,3 +60,12 @@ def enable_notification(
             event=event, channel=channel, on_by_default=on_by_default
         ),
     )
+
+
+def patch_timezone_now(utc_hour=12, day=None):
+    pinned = timezone.now().replace(hour=utc_hour, minute=0, second=0, microsecond=0)
+
+    if day is not None:
+        pinned = pinned.replace(day=day)
+
+    return mock.patch('notifications.timezones.timezone.now', return_value=pinned)

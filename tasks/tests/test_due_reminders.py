@@ -17,6 +17,7 @@ from notifications.service import NotificationService
 from notifications.tests.factories import (
     NotificationUserPreferenceFactory,
     enable_notification,
+    patch_timezone_now,
 )
 from tasks.notifications.notifications.due_reminders import DueReminderNotification
 from tasks.tests.factories import GroupFactory, TaskFactory
@@ -24,6 +25,7 @@ from tasks.tests.factories import GroupFactory, TaskFactory
 
 class SendDueRemindersTests(TestCase):
     def setUp(self):
+        self.enterContext(patch_timezone_now())
         self.today = timezone.localdate()
         self.yesterday = self.today - timedelta(days=1)
         self.tomorrow = self.today + timedelta(days=1)
@@ -99,6 +101,7 @@ class SendDueRemindersTests(TestCase):
 
 class SendDueRemindersQueryTests(TestCase):
     def setUp(self):
+        self.enterContext(patch_timezone_now())
         enable_notification()
 
     def seed(self, user, tasks, subtasks_each):
@@ -128,6 +131,7 @@ class SendDueRemindersQueryTests(TestCase):
 
 class SendDueRemindersJobTests(TestCase):
     def setUp(self):
+        self.enterContext(patch_timezone_now())
         self.today = timezone.localdate()
         _, self.event_switch = enable_notification()
 
@@ -170,3 +174,54 @@ class SendDueRemindersJobTests(TestCase):
 
         self.assertEqual(len(mail.outbox), 0)
         self.assertEqual(NotificationLog.objects.count(), 0)
+
+
+class SweepTests(TestCase):
+    """One hourly cron serves every zone. These are the zones it picks."""
+
+    def setUp(self):
+        enable_notification()
+        # Neither zone here observes daylight saving.
+        self.user = UserFactory(email='tokyo@example.com', timezone='Asia/Tokyo')
+        self.due = timezone.localdate() - timedelta(days=1)
+        TaskFactory(user=self.user, due_date=self.due)
+
+    def sweep_at(self, utc_hour):
+        with patch_timezone_now(utc_hour):
+            NotificationService(DueReminderNotification()).send_bulk()
+
+    def test_waits_for_the_local_send_time(self):
+        self.sweep_at(17)  # 02:00 in Tokyo
+
+        self.assertEqual(len(mail.outbox), 0)
+
+    def test_sends_when_the_local_send_time_arrives(self):
+        self.sweep_at(22)  # 07:00 in Tokyo
+
+        self.assertEqual([message.to[0] for message in mail.outbox], [self.user.email])
+
+    def test_a_late_sweep_still_delivers_the_same_local_day(self):
+        self.sweep_at(6)  # 15:00 in Tokyo
+
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_sends_once_although_the_zone_stays_selected_all_day(self):
+        self.sweep_at(22)
+        self.sweep_at(23)
+
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_each_zone_is_reached_on_its_own_clock(self):
+        honolulu = UserFactory(
+            email='honolulu@example.com', timezone='Pacific/Honolulu'
+        )
+        TaskFactory(user=honolulu, due_date=self.due)
+
+        self.sweep_at(17)  # 07:00 in Honolulu, 02:00 in Tokyo
+        self.assertEqual([message.to[0] for message in mail.outbox], [honolulu.email])
+
+        self.sweep_at(22)  # 07:00 in Tokyo
+        self.assertEqual(
+            [message.to[0] for message in mail.outbox],
+            [honolulu.email, self.user.email],
+        )

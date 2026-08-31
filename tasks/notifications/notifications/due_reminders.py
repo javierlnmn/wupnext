@@ -1,3 +1,5 @@
+from datetime import time, timedelta
+
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 
@@ -14,7 +16,8 @@ class DueReminderNotification(BaseBulkNotification):
     label = 'Deadline reminders'
     description = 'Daily digest of tasks that are due or overdue.'
     channels = (Channel.EMAIL,)
-    schedule = '0 7 * * *'
+    schedule = '0 * * * *'
+    local_time = time(7, 0)
 
     def is_applicable_for(self, user, context):
         return bool(context['overdue'] or context['due_today'])
@@ -25,7 +28,10 @@ class DueReminderNotification(BaseBulkNotification):
     def recipients(self):
         return get_user_model().objects.filter(
             is_active=True,
-            pk__in=self._due_tasks(timezone.localdate()).values('user_id'),
+            # We add a day so that calling from UTC gets dates ahead from eastern places
+            pk__in=self._due_tasks(timezone.localdate() + timedelta(days=1)).values(
+                'user_id'
+            ),
         )
 
     def _due_tasks(self, today):
