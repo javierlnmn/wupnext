@@ -13,7 +13,7 @@
       {% include 'common/icons/check.html' with class='w-2 h-2 text-emerald-600 dark:text-emerald-400' %}
     </button>
   </form>
-  <span class="flex-1 min-w-0 truncate text-[13px] text-slate-400 dark:text-slate-500 line-through">{{ task.name }}</span>
+  <span class="flex-1 min-w-0 truncate text-[13px] text-slate-400 dark:text-slate-500 line-through">{% include 'tasks/partials/tasks/name.html' %}</span>
   <span class="shrink-0 text-[11px] tabular-nums text-slate-300 dark:text-slate-600">{{ task.completed_at|date:"M j" }}</span>
   <form
     class="flex shrink-0"

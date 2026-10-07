@@ -52,6 +52,18 @@
         />
       </div>
 
+      <div>
+        <label for="task-link" class="block text-[13px] text-slate-500 dark:text-slate-400 mb-1.5">Link</label>
+        <input
+          type="url"
+          name="link"
+          id="task-link"
+          x-model="link"
+          placeholder="https://"
+          class="w-full h-11 bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 rounded-xl px-4 text-[15px] text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-600 outline-none focus:border-clay-500/50 focus:ring-1 focus:ring-clay-500/30 transition-all"
+        />
+      </div>
+
       <div x-show="!parentId">
         <label class="block text-[13px] text-slate-500 dark:text-slate-400 mb-2">Group</label>
         <div id="drawer-groups" class="flex flex-wrap gap-2">
@@ -108,6 +120,7 @@
       parentId: null,
       groupId: null,
       name: '',
+      link: '',
       weight: 0,
       dueDate: '',
       hover: 0,
@@ -116,6 +129,7 @@
         this.parentId = null
         this.groupId = null
         this.name = ''
+        this.link = ''
         this.weight = 0
         this.dueDate = ''
         this.hover = 0
@@ -124,6 +138,7 @@
         this.reset()
         this.taskId = detail.id ?? null
         this.name = detail.name ?? ''
+        this.link = detail.link ?? ''
         this.weight = detail.weight ?? 0
         this.groupId = detail.groupId ?? null
         this.dueDate = detail.dueDate ?? ''
@@ -134,6 +149,7 @@
         this.taskId = detail.id ?? null
         this.parentId = detail.parentId
         this.name = detail.name ?? ''
+        this.link = detail.link ?? ''
         this.open = true
       },
     }))
@@ -143,16 +159,16 @@
     window.dispatchEvent(new CustomEvent('open-task', { detail: { groupId } }))
   }
 
-  function openEditTaskForm(id, name, weight, groupId, dueDate) {
-    window.dispatchEvent(new CustomEvent('open-task', { detail: { id, name, weight, groupId, dueDate } }))
+  function openEditTaskForm(id, name, link, weight, groupId, dueDate) {
+    window.dispatchEvent(new CustomEvent('open-task', { detail: { id, name, link, weight, groupId, dueDate } }))
   }
 
   function openNewSubtaskForm(parentId) {
     window.dispatchEvent(new CustomEvent('open-subtask', { detail: { parentId } }))
   }
 
-  function openEditSubtaskForm(id, name, parentId) {
-    window.dispatchEvent(new CustomEvent('open-subtask', { detail: { id, name, parentId } }))
+  function openEditSubtaskForm(id, name, link, parentId) {
+    window.dispatchEvent(new CustomEvent('open-subtask', { detail: { id, name, link, parentId } }))
   }
 
   function taskFormComplete(event) {

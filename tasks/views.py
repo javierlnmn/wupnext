@@ -29,7 +29,7 @@ class TaskView(BoardMixin, View):
                     id=data['task_id'], user=request.user
                 ).first()
                 if task:
-                    fields = ['name', 'weight', 'group', 'due_date']
+                    fields = ['name', 'link', 'weight', 'group', 'due_date']
                     if task.group_id != (group.id if group else None):
                         task.group_position = (
                             Task.next_group_position(request.user, group)
@@ -38,6 +38,7 @@ class TaskView(BoardMixin, View):
                         )
                         fields.append('group_position')
                     task.name = data['name']
+                    task.link = data['link']
                     task.weight = data['weight']
                     task.group = group
                     task.due_date = data['due_date']
@@ -46,6 +47,7 @@ class TaskView(BoardMixin, View):
                 Task.objects.create(
                     user=request.user,
                     name=data['name'],
+                    link=data['link'],
                     weight=data['weight'],
                     group=group,
                     parent=data['parent'],

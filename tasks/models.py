@@ -66,6 +66,7 @@ class Task(models.Model):
         related_name='tasks',
     )
     name = models.CharField(max_length=255)
+    link = models.URLField(max_length=2048, blank=True)
     weight = models.PositiveSmallIntegerField(
         default=0,
         validators=[MinValueValidator(0), MaxValueValidator(MAX_TASK_WEIGHT)],

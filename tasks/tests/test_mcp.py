@@ -107,6 +107,11 @@ class CreateTaskTests(ToolsetTestCase):
         self.assertEqual(task.group, group)
         self.assertEqual(str(task.due_date), '2026-09-01')
 
+    def test_creates_a_task_with_a_link(self):
+        created = self.tools.create_task('Read doc', link='https://example.com/doc')
+
+        self.assertEqual(created['link'], 'https://example.com/doc')
+
     def test_clamps_a_weight_above_the_maximum(self):
         created = self.tools.create_task('Heavy', weight=99)
 

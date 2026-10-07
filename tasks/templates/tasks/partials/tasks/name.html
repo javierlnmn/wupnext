@@ -1,0 +1,1 @@
+{% if task.link %}<a href="{{ task.link }}" target="_blank" rel="noopener noreferrer" class="underline underline-offset-2 hover:text-clay-500 dark:hover:text-clay-400 transition-colors">{{ task.name }}{% include 'common/icons/external_link.html' with class='inline-block w-3.5 h-3.5 ml-1 -mt-0.5 align-middle' %}</a>{% else %}{{ task.name }}{% endif %}

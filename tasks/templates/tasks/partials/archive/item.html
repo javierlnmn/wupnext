@@ -4,7 +4,7 @@
       {% if task.group %}
       <span class="w-2 h-2 rounded-full shrink-0 opacity-60" style="background-color: {{ task.group.color }}" title="{{ task.group.name }}"></span>
       {% endif %}
-      <span class="flex-1 min-w-0 text-[15px] text-slate-500 dark:text-slate-400 line-through break-words lg:line-clamp-2">{{ task.name }}</span>
+      <span class="flex-1 min-w-0 text-[15px] text-slate-500 dark:text-slate-400 line-through break-words lg:line-clamp-2">{% include 'tasks/partials/tasks/name.html' %}</span>
     </div>
     <div class="flex items-center gap-2 shrink-0">
       {% if task.subtask_count %}
@@ -47,7 +47,7 @@
       {% else %}
       <span class="w-1.5 h-1.5 rounded-full shrink-0 bg-slate-300 dark:bg-slate-600"></span>
       {% endif %}
-      <span class="flex-1 min-w-0 text-[13px] truncate {% if subtask.completed_at %}text-slate-400 dark:text-slate-600 line-through{% else %}text-slate-500 dark:text-slate-400{% endif %}">{{ subtask.name }}</span>
+      <span class="flex-1 min-w-0 text-[13px] truncate {% if subtask.completed_at %}text-slate-400 dark:text-slate-600 line-through{% else %}text-slate-500 dark:text-slate-400{% endif %}">{% include 'tasks/partials/tasks/name.html' with task=subtask %}</span>
     </div>
     {% endfor %}
   </div>

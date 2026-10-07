@@ -68,16 +68,19 @@ class UserTasksToolset(MCPToolset):
     def create_task(
         self,
         name: str,
+        link: str = '',
         group_id: int | None = None,
         parent_id: int | None = None,
         due_date: str | None = None,
         weight: int = 0,
     ):
-        """Creates a user task. due_date is YYYY-MM-DD. parent_id makes it a subtask,
-        which takes no group and no due date. weight goes from 0 to 5"""
+        """Creates a user task. link is a URL the task points to. due_date is
+        YYYY-MM-DD. parent_id makes it a subtask, which takes no group and no due
+        date. weight goes from 0 to 5"""
         form = TaskForm(
             {
                 'name': name,
+                'link': link,
                 'weight': weight,
                 'group_id': group_id,
                 'parent_id': parent_id,
@@ -93,6 +96,7 @@ class UserTasksToolset(MCPToolset):
         task = Task.objects.create(
             user=self.request.user,
             name=data['name'],
+            link=data['link'],
             weight=data['weight'],
             group=group,
             parent=data['parent'],
@@ -110,6 +114,7 @@ class UserTasksToolset(MCPToolset):
         self,
         task_id: int,
         name: str,
+        link: str = '',
         group_id: int | None = None,
         due_date: str | None = None,
         weight: int = 0,
@@ -124,6 +129,7 @@ class UserTasksToolset(MCPToolset):
         form = TaskForm(
             {
                 'name': name,
+                'link': link,
                 'weight': weight,
                 'group_id': group_id,
                 'parent_id': task.parent_id,
@@ -143,11 +149,19 @@ class UserTasksToolset(MCPToolset):
             )
 
         task.name = data['name']
+        task.link = data['link']
         task.weight = data['weight']
         task.group = group
         task.due_date = data['due_date']
         task.save(
-            update_fields=['name', 'weight', 'group', 'due_date', 'group_position']
+            update_fields=[
+                'name',
+                'link',
+                'weight',
+                'group',
+                'due_date',
+                'group_position',
+            ]
         )
 
         serializer = TaskSerializer(task)

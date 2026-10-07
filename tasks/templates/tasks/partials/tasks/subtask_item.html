@@ -14,7 +14,7 @@
       {% include 'common/icons/check.html' with class='w-2 h-2 text-emerald-600 dark:text-emerald-400' %}
     </button>
   </form>
-  <span class="flex-1 min-w-0 text-[13px] text-slate-400 dark:text-slate-600 line-through break-words lg:line-clamp-2">{{ task.name }}</span>
+  <span class="flex-1 min-w-0 text-[13px] text-slate-400 dark:text-slate-600 line-through break-words lg:line-clamp-2">{% include 'tasks/partials/tasks/name.html' %}</span>
   {% else %}
   <form
     class="flex shrink-0"
@@ -28,11 +28,11 @@
       aria-label="Mark subtask complete"
     ></button>
   </form>
-  <span class="flex-1 min-w-0 text-[13px] text-slate-600 dark:text-slate-300 break-words lg:line-clamp-2">{{ task.name }}</span>
+  <span class="flex-1 min-w-0 text-[13px] text-slate-600 dark:text-slate-300 break-words lg:line-clamp-2">{% include 'tasks/partials/tasks/name.html' %}</span>
   {% endif %}
   <button
     type="button"
-    onclick="openEditSubtaskForm({{ task.id }}, '{{ task.name|escapejs }}', {{ task.parent_id }})"
+    onclick="openEditSubtaskForm({{ task.id }}, '{{ task.name|escapejs }}', '{{ task.link|escapejs }}', {{ task.parent_id }})"
     class="shrink-0 text-slate-300 dark:text-slate-600 hover:text-clay-500 dark:hover:text-clay-400 transition-colors"
     aria-label="Edit task"
   >

@@ -12,6 +12,7 @@ from .models import (
 class TaskForm(forms.Form):
     task_id = forms.IntegerField(required=False)
     name = forms.CharField(max_length=255)
+    link = forms.URLField(max_length=2048, required=False, assume_scheme='https')
     weight = forms.IntegerField(required=False)
     group_id = forms.IntegerField(required=False)
     parent_id = forms.IntegerField(required=False)

@@ -19,6 +19,7 @@ class TaskSerializer(serializers.ModelSerializer):
         fields = (
             'id',
             'name',
+            'link',
             'weight',
             'group',
             'group_name',
@@ -43,6 +44,7 @@ class ParentTaskSerializer(serializers.ModelSerializer):
         fields = (
             'id',
             'name',
+            'link',
             'weight',
             'group',
             'group_name',

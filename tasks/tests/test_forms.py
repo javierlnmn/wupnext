@@ -25,6 +25,16 @@ class TaskFormTests(TestCase):
         self.assertFalse(form.is_valid())
         self.assertIn('name', form.errors)
 
+    def test_link_without_scheme_gets_https(self):
+        form = self.form(link='example.com/doc')
+        self.assertTrue(form.is_valid())
+        self.assertEqual(form.cleaned_data['link'], 'https://example.com/doc')
+
+    def test_malformed_link_is_invalid(self):
+        form = self.form(link='not a link')
+        self.assertFalse(form.is_valid())
+        self.assertIn('link', form.errors)
+
     def test_missing_weight_defaults_to_zero(self):
         form = self.form()
         self.assertTrue(form.is_valid())
