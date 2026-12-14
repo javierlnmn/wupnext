@@ -99,18 +99,16 @@ class Task(models.Model):
         return self.name
 
     @classmethod
-    def next_position(cls, user, parent):
-        last = cls.objects.filter(user=user, parent=parent).aggregate(
-            max_position=models.Max('position')
-        )['max_position']
-        return last + 1 if last is not None else 0
+    def make_room_at_top(cls, user, parent):
+        cls.objects.filter(user=user, parent=parent).update(
+            position=models.F('position') + 1
+        )
 
     @classmethod
-    def next_group_position(cls, user, group):
-        last = cls.objects.filter(
-            user=user, group=group, parent__isnull=True
-        ).aggregate(max_position=models.Max('group_position'))['max_position']
-        return last + 1 if last is not None else 0
+    def make_room_at_group_top(cls, user, group):
+        cls.objects.filter(user=user, group=group, parent__isnull=True).update(
+            group_position=models.F('group_position') + 1
+        )
 
     def set_complete_with_subtasks(self, complete):
         self.completed_at = timezone.now() if complete else None

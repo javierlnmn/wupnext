@@ -66,17 +66,17 @@ class TaskCreateTests(BoardClientTestCase):
         )
         self.assertEqual(parent.subtasks.get().name, 'Sub')
 
-    def test_appends_to_the_end_of_position_and_group(self):
+    def test_newest_task_goes_first_in_position_and_group(self):
         group = GroupFactory(user=self.user)
-        TaskFactory(user=self.user, position=0)
-        TaskFactory(user=self.user, group=group, position=1, group_position=0)
+        older = TaskFactory(user=self.user, group=group, position=0, group_position=0)
         self.client.post(
             reverse('tasks:task'),
             {'name': 'Newest', 'group_id': group.id},
         )
         task = Task.objects.get(user=self.user, name='Newest')
-        self.assertEqual(task.position, 2)
-        self.assertEqual(task.group_position, 1)
+        older.refresh_from_db()
+        self.assertEqual((task.position, task.group_position), (0, 0))
+        self.assertEqual((older.position, older.group_position), (1, 1))
 
     def test_invalid_form_creates_nothing(self):
         response = self.client.post(reverse('tasks:task'), {'name': '   '})
@@ -114,17 +114,19 @@ class TaskEditTests(BoardClientTestCase):
         task.refresh_from_db()
         self.assertEqual(task.name, 'Theirs')
 
-    def test_moving_to_a_group_appends_to_that_groups_end(self):
+    def test_moving_to_a_group_puts_it_first_in_that_group(self):
         group = GroupFactory(user=self.user)
-        TaskFactory(user=self.user, group=group, group_position=0)
+        resident = TaskFactory(user=self.user, group=group, group_position=0)
         moving = TaskFactory(user=self.user, name='Move me', group_position=0)
         self.client.post(
             reverse('tasks:task'),
             {'task_id': moving.id, 'name': 'Move me', 'group_id': group.id},
         )
         moving.refresh_from_db()
+        resident.refresh_from_db()
         self.assertEqual(moving.group, group)
-        self.assertEqual(moving.group_position, 1)
+        self.assertEqual(moving.group_position, 0)
+        self.assertEqual(resident.group_position, 1)
 
     def test_editing_without_group_change_keeps_group_position(self):
         group = GroupFactory(user=self.user)

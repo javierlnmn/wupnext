@@ -87,32 +87,43 @@ class TaskQuerySetTests(TestCase):
         )
 
 
-class NextPositionTests(TestCase):
+class MakeRoomAtTopTests(TestCase):
+    def setUp(self):
+        self.user = UserFactory()
+
+    def test_make_room_at_top_shifts_siblings_down(self):
+        first = TaskFactory(user=self.user, position=0)
+        second = TaskFactory(user=self.user, position=1)
+        Task.make_room_at_top(self.user, None)
+        first.refresh_from_db()
+        second.refresh_from_db()
+        self.assertEqual((first.position, second.position), (1, 2))
+
+    def test_make_room_at_top_is_scoped_per_parent(self):
+        parent = TaskFactory(user=self.user, position=0)
+        subtask = TaskFactory(user=self.user, parent=parent, position=0)
+        Task.make_room_at_top(self.user, parent)
+        parent.refresh_from_db()
+        subtask.refresh_from_db()
+        self.assertEqual((parent.position, subtask.position), (0, 1))
+
+    def test_make_room_at_group_top_is_scoped_to_group(self):
+        group = GroupFactory(user=self.user)
+        other = GroupFactory(user=self.user)
+        in_group = TaskFactory(user=self.user, group=group, group_position=0)
+        in_other = TaskFactory(user=self.user, group=other, group_position=0)
+        Task.make_room_at_group_top(self.user, group)
+        in_group.refresh_from_db()
+        in_other.refresh_from_db()
+        self.assertEqual((in_group.group_position, in_other.group_position), (1, 0))
+
+
+class GroupNextPositionTests(TestCase):
     def setUp(self):
         self.user = UserFactory()
 
     def test_next_position_starts_at_zero(self):
-        self.assertEqual(Task.next_position(self.user, None), 0)
         self.assertEqual(Group.next_position(self.user), 0)
-
-    def test_next_position_is_one_past_the_highest(self):
-        TaskFactory(user=self.user, position=0)
-        TaskFactory(user=self.user, position=4)
-        self.assertEqual(Task.next_position(self.user, None), 5)
-
-    def test_next_position_is_scoped_per_parent(self):
-        parent = TaskFactory(user=self.user)
-        TaskFactory(user=self.user, parent=parent, position=2)
-        self.assertEqual(Task.next_position(self.user, parent), 3)
-        self.assertEqual(Task.next_position(self.user, None), 1)
-
-    def test_next_group_position_scoped_to_group(self):
-        group = GroupFactory(user=self.user)
-        other = GroupFactory(user=self.user)
-        TaskFactory(user=self.user, group=group, group_position=0)
-        TaskFactory(user=self.user, group=group, group_position=1)
-        self.assertEqual(Task.next_group_position(self.user, group), 2)
-        self.assertEqual(Task.next_group_position(self.user, other), 0)
 
     def test_group_next_position_ignores_other_users(self):
         GroupFactory(user=UserFactory(), position=9)

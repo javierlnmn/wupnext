@@ -1,3 +1,4 @@
+from django.db import transaction
 from django.http import HttpResponse
 from django.shortcuts import render
 from django.urls import reverse
@@ -30,33 +31,32 @@ class TaskView(BoardMixin, View):
                 ).first()
                 if task:
                     fields = ['name', 'link', 'weight', 'group', 'due_date']
-                    if task.group_id != (group.id if group else None):
-                        task.group_position = (
-                            Task.next_group_position(request.user, group)
-                            if group
-                            else 0
-                        )
-                        fields.append('group_position')
                     task.name = data['name']
                     task.link = data['link']
                     task.weight = data['weight']
-                    task.group = group
                     task.due_date = data['due_date']
-                    task.save(update_fields=fields)
+                    with transaction.atomic():
+                        if task.group_id != (group.id if group else None):
+                            if group:
+                                Task.make_room_at_group_top(request.user, group)
+                            task.group_position = 0
+                            fields.append('group_position')
+                        task.group = group
+                        task.save(update_fields=fields)
             else:
-                Task.objects.create(
-                    user=request.user,
-                    name=data['name'],
-                    link=data['link'],
-                    weight=data['weight'],
-                    group=group,
-                    parent=data['parent'],
-                    due_date=data['due_date'],
-                    position=Task.next_position(request.user, data['parent']),
-                    group_position=(
-                        Task.next_group_position(request.user, group) if group else 0
-                    ),
-                )
+                with transaction.atomic():
+                    Task.make_room_at_top(request.user, data['parent'])
+                    if group:
+                        Task.make_room_at_group_top(request.user, group)
+                    Task.objects.create(
+                        user=request.user,
+                        name=data['name'],
+                        link=data['link'],
+                        weight=data['weight'],
+                        group=group,
+                        parent=data['parent'],
+                        due_date=data['due_date'],
+                    )
         return self.board_response()
 
     def delete(self, request, task_id):

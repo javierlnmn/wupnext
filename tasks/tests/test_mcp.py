@@ -141,14 +141,12 @@ class CreateTaskTests(ToolsetTestCase):
         with self.assertRaises(ValueError):
             self.tools.create_task('   ')
 
-    def test_positions_follow_each_other(self):
+    def test_newest_task_goes_first(self):
         first = self.tools.create_task('First')
         second = self.tools.create_task('Second')
 
-        self.assertEqual(
-            Task.objects.get(id=second['id']).position,
-            Task.objects.get(id=first['id']).position + 1,
-        )
+        self.assertEqual(Task.objects.get(id=second['id']).position, 0)
+        self.assertEqual(Task.objects.get(id=first['id']).position, 1)
 
 
 class UpdateTaskTests(ToolsetTestCase):

@@ -1,5 +1,6 @@
 from typing import Literal
 
+from django.db import transaction
 from django.utils import timezone
 from mcp_server import MCPToolset
 
@@ -93,19 +94,19 @@ class UserTasksToolset(MCPToolset):
 
         data = form.cleaned_data
         group = data['group']
-        task = Task.objects.create(
-            user=self.request.user,
-            name=data['name'],
-            link=data['link'],
-            weight=data['weight'],
-            group=group,
-            parent=data['parent'],
-            due_date=data['due_date'],
-            position=Task.next_position(self.request.user, data['parent']),
-            group_position=(
-                Task.next_group_position(self.request.user, group) if group else 0
-            ),
-        )
+        with transaction.atomic():
+            Task.make_room_at_top(self.request.user, data['parent'])
+            if group:
+                Task.make_room_at_group_top(self.request.user, group)
+            task = Task.objects.create(
+                user=self.request.user,
+                name=data['name'],
+                link=data['link'],
+                weight=data['weight'],
+                group=group,
+                parent=data['parent'],
+                due_date=data['due_date'],
+            )
 
         serializer = TaskSerializer(task)
         return serializer.data
@@ -143,26 +144,26 @@ class UserTasksToolset(MCPToolset):
         data = form.cleaned_data
         group = data['group']
 
-        if task.group_id != (group.id if group else None):
-            task.group_position = (
-                Task.next_group_position(self.request.user, group) if group else 0
-            )
-
         task.name = data['name']
         task.link = data['link']
         task.weight = data['weight']
-        task.group = group
         task.due_date = data['due_date']
-        task.save(
-            update_fields=[
-                'name',
-                'link',
-                'weight',
-                'group',
-                'due_date',
-                'group_position',
-            ]
-        )
+        with transaction.atomic():
+            if task.group_id != (group.id if group else None):
+                if group:
+                    Task.make_room_at_group_top(self.request.user, group)
+                task.group_position = 0
+            task.group = group
+            task.save(
+                update_fields=[
+                    'name',
+                    'link',
+                    'weight',
+                    'group',
+                    'due_date',
+                    'group_position',
+                ]
+            )
 
         serializer = TaskSerializer(task)
         return serializer.data
