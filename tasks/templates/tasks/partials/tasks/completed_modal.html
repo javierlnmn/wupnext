@@ -1,0 +1,25 @@
+{% load ui %}
+<div class="xl:hidden">
+  {% modal openStateKey="completedOpen" width="32rem" %}
+    <div class="flex flex-col" style="max-height: 80dvh">
+      <div class="flex items-center justify-between px-6 py-5 border-b border-slate-200 dark:border-slate-800">
+        <h2 class="text-lg font-bold text-slate-900 dark:text-white">Completed</h2>
+        <button
+          type="button"
+          @click="completedOpen = false"
+          class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+          aria-label="Close"
+        >
+          {% include 'common/icons/close.html' with class='w-5 h-5' %}
+        </button>
+      </div>
+      <div id="completed-modal-scroll" data-preserve-scroll class="flex flex-col min-h-0 overflow-y-auto px-6 py-4">
+        {% for task in completed_tasks %}
+          {% include 'tasks/partials/tasks/completed_item.html' %}
+        {% empty %}
+          <p class="py-6 text-center text-sm text-slate-400 dark:text-slate-600">Nothing completed.</p>
+        {% endfor %}
+      </div>
+    </div>
+  {% endmodal %}
+</div>

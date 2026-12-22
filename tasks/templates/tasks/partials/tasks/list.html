@@ -7,9 +7,11 @@
 
 {% else %}
 
-<div class="flex-1 min-h-0 grid grid-cols-1 grid-rows-[1fr_auto] xl:grid-cols-[1fr_260px] gap-4 xl:gap-6">
+<div class="flex-1 min-h-0 grid grid-cols-1 grid-rows-1 xl:grid-cols-[1fr_260px] xl:gap-6">
   {% include 'tasks/partials/tasks/pending_column.html' %}
   {% include 'tasks/partials/tasks/completed_column.html' %}
 </div>
 
 {% endif %}
+
+{% include 'tasks/partials/tasks/completed_modal.html' %}

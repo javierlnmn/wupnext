@@ -5,3 +5,10 @@
 {% else %}
   No tasks queued.
 {% endif %}
+{% if completed_tasks %}
+  <button
+    type="button"
+    @click="completedOpen = true"
+    class="xl:hidden ml-1 py-1 underline underline-offset-2 hover:text-clay-600 dark:hover:text-clay-400 transition-colors"
+  >{{ completed_tasks|length }} completed</button>
+{% endif %}
